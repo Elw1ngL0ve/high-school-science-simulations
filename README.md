@@ -4,7 +4,7 @@
 
 The student sets up the apparatus, reads the instrument, fills in the table, draws the graph and works out the result. The page checks each reading but does not give it away. Every student gets different hidden values.
 
-**Use it here: https://notsoravii.github.io/practical-file/**
+**Use it here: https://notsoravii.github.io/high-school-science-simulations/**
 
 ## Run it on your computer
 
