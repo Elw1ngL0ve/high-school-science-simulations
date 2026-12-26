@@ -1,3 +1,5 @@
+import { skew, closest } from './m12b.js';
+
 const { PI, abs, acos, cos, floor, hypot, log, max, min, round, sin, sqrt } = Math;
 const deg = PI / 180, to = (v, step) => +(round(v / step) * step).toFixed(6);
 const sum = list => list.reduce((t, v) => t + v, 0), mean = list => sum(list) / list.length;
@@ -37,6 +39,16 @@ const fall = h => sqrt(h / 490), peakTime = (s, b) => (b ? fall(s.h) + 2 * sum(r
 const height = s => t => { let b = 0; while (t > peakTime(s, b) + fall(s.h * s.q ** b) && b < 6) b++; return max(0, s.h * s.q ** b - 490 * (t - peakTime(s, b)) ** 2); };
 // jm-7
 const quad = s => x => s.a * x * x + s.b * x + s.c, cubic = (t, m) => x => x ** 3 - 3 * t * x * x + (3 * t * t - 3 * m * m) * x;
+
+// jm-8: gap between the line y = mx and the curve y = mx²/6, which meet at x = 0 and x = 6. The area between them is 6m.
+const strip = (s, x) => s.m * x - (s.m * x * x) / 6;
+const simpson = rows => { const h = range(0, 6).map(x => rows.find(q => q.x === x)?.g ?? NaN); return (h[0] + 4 * (h[1] + h[3] + h[5]) + 2 * (h[2] + h[4]) + h[6]) / 3; };
+// jm-9
+const decay = (s, x) => s.y0 * Math.exp(-s.k * x);
+// jm-10: half axis 4, focus (c, 0), directrix x = 16/c.
+const spot = s => [4 * cos(s.t * deg), sqrt(16 - s.c * s.c) * sin(s.t * deg)], toF = s => 4 - s.c * cos(s.t * deg), toD = s => 16 / s.c - spot(s)[0];
+// jm-14: solutions with 0 ≤ x < 2π
+const solutions = s => (s.f === 'tan' || abs(s.c) < 1 ? 2 * s.m : abs(s.c) === 1 ? s.m : 0);
 
 export default [
   {
@@ -471,6 +483,201 @@ export default [
         const m = r(1, 3, 1), t = r(1, 3, 1), lo = t ** 3 - 3 * m * m * t - 2 * m ** 3, a = 4 * m ** 3 - 1, B = 3 * t * t - 3 * m * m;
         return ask(`JEE Advanced level. For how many whole numbers k does the equation x³ − ${3 * t}x² ${B ? `${plus(B)}x ` : ''}= k have three different real roots?`, a, `Let f(x) be the left side. f′(x) = 3x² − ${6 * t}x ${B ? plus(B) : ''} = 3(x − ${t - m})(x − ${t + m}), with ${n(t - m)} in place of the first number if it is negative. So f rises to x = ${n(t - m)}, falls to x = ${n(t + m)} and rises again. The turning values are f(${n(t - m)}) = ${n(cubic(t, m)(t - m))} and f(${n(t + m)}) = ${n(cubic(t, m)(t + m))}. The level line y = k cuts the curve three times only when k is strictly between them. There are ${4 * m ** 3} − 1 = ${a} whole numbers there.`);
       },
+    ],
+  },
+  {
+    id: 'jm-8',
+    aim: 'Find the area between a line and a parabola from the heights of thin strips, and compare it with the integral.',
+    needs: ['Line and parabola on squared paper', 'Movable strip', 'Magnifier with a height scale'],
+    idea: 'At each x, a strip between the curves has the height (upper y) − (lower y). The area is the integral of this height from one crossing point to the other. Simpson\'s rule adds the heights with the weights 1, 4, 2, 4, 2, 4, 1 and is exact for a parabola.',
+    steps: ['The line and the parabola cross at x = 0 and x = 6.', 'Put the strip at x = 0, 1, 2, … 6 and read its height each time.', 'Look at the graph of the height against x.', 'Use Simpson\'s rule: area = (1/3)(h₀ + 4h₁ + 2h₂ + 4h₃ + 2h₄ + 4h₅ + h₆).'],
+    care: ['Take upper minus lower. If the curves cross in between, split the area there.', 'Find the crossing points first. They are the limits of the integral.'],
+    setup: r => ({ m: r(0.8, 1.6, 0.1), x: 1 }), controls: [{ key: 'x', label: 'Place of the strip', min: 0, max: 6, step: 1 }],
+    draw: (k, s) => {
+      const g = k.graph(50, 40, 460, 350, { xmin: 0, xmax: 7, ymin: 0, ymax: 12, nx: 7, ny: 6 }), up = q => s.m * q, low = q => (s.m * q * q) / 6; k.poly([[0, 0], [6, up(6)], ...range(0, 30).map(i => [6 - i / 5, low(6 - i / 5)])].map(([a, b]) => [g.X(a), g.Y(b)]), { close: true, fill: '#cfe0f7', alpha: 0.7, color: null }); g.plot(up, { color: k.C.blue, w: 3 }); g.plot(low, { color: k.C.green, w: 3 });
+      k.line(g.X(s.x), g.Y(low(s.x)), g.X(s.x), g.Y(up(s.x)), { color: k.C.red, w: 6 }); k.text('Blue: line', 70, 62, { color: k.C.blue, size: 16 }); k.text('Green: parabola', 70, 86, { color: k.C.green, size: 16 }); k.text('x', 280, 425, { align: 'center' }); k.text('y', 34, 20); eye(k, 670, 210, 100, strip(s, s.x), 'Height of the red strip', { step: 0.02, big: 0.1, min: 0 });
+    },
+    columns: [{ key: 'x', label: 'x', from: s => s.x }, { key: 'g', label: 'Height of the strip', read: s => to(strip(s, s.x), 0.01), tol: 0.02 }],
+    unique: true, rows: 7, graph: { x: 'x', y: 'g', fit: 'smooth' },
+    results: [
+      { ask: 'Area between the curves, by Simpson\'s rule', from: simpson, true: s => 6 * s.m, tol: 0.02 },
+      { ask: 'Slope of the line, from your area (area = 6m)', from: rows => simpson(rows) / 6, true: s => s.m, tol: 0.02 },
+      { ask: 'Between two crossing points the area is the integral of', pick: ['Upper + lower', 'Upper − lower', 'Upper × lower'], answer: () => 'Upper − lower' },
+    ],
+    why: 'The line y = mx and the parabola y = mx²/6 meet at 0 and 6. The integral of mx − mx²/6 from 0 to 6 is 18m − 12m = 6m. Simpson\'s rule gives the exact area here, because the height is a quadratic function of x.',
+    trials: range(0, 6).map(x => ({ set: { x } })),
+    viva: [['When is it better to integrate along y?', 'When the curves are simple as x = f(y), or when the upper curve changes along x.'], ['What is the area between y = x and y = x³ from −1 to 1?', '1/2. The signed integral is 0, so the two halves must be taken separately.'], ['How does symmetry help?', 'For a figure that is the same on both sides of an axis, work out one half and double it.']],
+    problems: [
+      r => { const a = r([3, 6, 9, 12]); return ask(`Find the area between y = x² and y = ${a}x.`, a ** 3 / 6, `They meet at 0 and ${a}. Area = ${a}³/2 − ${a}³/3 = ${a}³/6 = ${n(a ** 3 / 6)}.`); },
+      r => { const a = r([3, 6, 9]); return ask(`Find the area between y² = ${4 * a}x and its latus rectum.`, (8 * a * a) / 3, `Here a = ${a}. Area = 2 × ∫₀^${a} 2√(${a}x) dx = 8a²/3 = ${n((8 * a * a) / 3)}.`); },
+      r => { const b = r(1, 4, 1), a = 2 * b + 2 * r(0, 2, 1); return ask(`Find ∫ |x − ${b}| dx from 0 to ${a}.`, (b * b + (a - b) ** 2) / 2, `Two triangles with the legs ${b} and ${a - b}: (${b * b} + ${(a - b) ** 2})/2 = ${n((b * b + (a - b) ** 2) / 2)}.`); },
+    ],
+  },
+  {
+    id: 'jm-9',
+    aim: 'Follow the slope field of a differential equation and find the constant k in dy/dx = −ky.',
+    needs: ['Drawn slope field', 'Pencil', 'Magnifier with a height scale'],
+    idea: 'A differential equation gives a slope at every point. Short lines with these slopes make the slope field. A solution is a curve that follows the lines everywhere. For dy/dx = −ky the solution through (0, y₀) is y = y₀e⁻ᵏˣ, so ln(y/y₀) = −kx.',
+    steps: ['Choose the starting value y₀ on the y-axis.', 'Move along the solution to a place x and read y there.', 'Take at least six readings with two starting values.', 'Plot ln(y/y₀) against x and find k from the slope.'],
+    care: ['Solutions of one equation never cross. Each starting point has its own curve.', 'Read small values of y with care, because ln makes their errors large.'],
+    setup: r => ({ k: r(0.25, 0.6, 0.05), y0: 6, x: 2 }), controls: [{ key: 'y0', label: 'Start y₀', min: 3, max: 9, step: 1 }, { key: 'x', label: 'x', min: 0.5, max: 5, step: 0.5 }],
+    draw: (k, s) => {
+      const g = k.graph(50, 40, 460, 350, { xmin: 0, xmax: 6, ymin: 0, ymax: 10, nx: 6, ny: 5 }); for (let i = 0; i < 12; i++) for (let j = 0; j < 10; j++) { const x = 0.25 + i / 2, y = 0.5 + j, dx = g.X(1) - g.X(0), dy = (g.Y(0) - g.Y(1)) * s.k * y, L = hypot(dx, dy) / 11; k.line(g.X(x) - dx / L, g.Y(y) - dy / L, g.X(x) + dx / L, g.Y(y) + dy / L, { color: k.C.soft, w: 1.5 }); }
+      g.plot(q => decay(s, q), { color: k.C.ink, w: 3 }, 0, s.x); g.dot(0, s.y0, { fill: k.C.orange, r: 7 }); g.dot(s.x, decay(s, s.x), { r: 6 }); k.text('x', 280, 425, { align: 'center' }); k.text('y', 34, 20); eye(k, 670, 210, 100, decay(s, s.x), 'y at the red point', { step: 0.02, big: 0.1, min: 0 });
+    },
+    columns: [{ key: 'y0', label: 'y₀', from: s => s.y0 }, { key: 'x', label: 'x', from: s => s.x }, { key: 'y', label: 'y', read: s => to(decay(s, s.x), 0.01), tol: 0.02 }, { key: 'l', label: 'ln(y ÷ y₀)', calc: q => log(q.y / q.y0), dp: 3 }],
+    unique: true, rows: 6, graph: { x: 'x', y: 'l', fit: 'origin' },
+    results: [
+      { ask: 'The constant k', from: (rows, line) => -line.m, true: s => s.k, tol: 0.03 },
+      { ask: 'Distance along x in which y falls to one half', from: (rows, line) => log(2) / -line.m, true: s => log(2) / s.k, tol: 0.03 },
+      { ask: 'If y₀ is doubled, the distance to fall to one half', pick: ['Doubles', 'Stays the same', 'Is halved'], answer: () => 'Stays the same' },
+    ],
+    why: 'Separate the variables: dy/y = −k dx, so ln y = −kx + C. All points lie on one line of ln(y/y₀), whatever the start. Radioactive decay and first order reactions follow the same equation.',
+    trials: [[8, 0.5], [8, 1], [8, 2], [8, 3], [5, 1], [5, 2.5], [5, 4]].map(([y0, x]) => ({ set: { y0, x } })),
+    viva: [['What is the order of a differential equation?', 'The order of the highest derivative in it.'], ['What do the solutions of dy/dx = −x/y look like?', 'Circles around the origin: x² + y² = constant.'], ['How many constants has the general solution of a second order equation?', 'Two.']],
+    problems: [
+      r => { const a = r(1, 5, 1), c = r(1, 9, 1), x = r(2, 5, 1); return ask(`dy/dx = ${2 * a}x and y(0) = ${c}. Find y(${x}).`, a * x * x + c, `y = ${co(a)}x² + ${c}, so y(${x}) = ${a * x * x + c}.`); },
+      r => { const c = r(2, 9, 1), x = r(2, 9, 1); return ask(`dy/dx = y/x and the curve passes through (1, ${c}). Find y at x = ${x}.`, c * x, `dy/y = dx/x gives y = Cx with C = ${c}. So y(${x}) = ${c * x}.`); },
+      r => { const [a, b, c] = r([[3, 4, 5], [5, 12, 13], [8, 15, 17], [6, 8, 10]]); return ask(`dy/dx = x/y, and y(0) = ${a}. Find the positive value of y at x = ${b}.`, c, `y dy = x dx gives y² = x² + ${a * a}. At x = ${b}: y² = ${c * c}, so y = ${c}.`); },
+    ],
+  },
+  {
+    id: 'jm-10',
+    aim: 'Find the eccentricity of an ellipse as the ratio of the distances from a focus and from a directrix.',
+    needs: ['Ellipse with one focus and its directrix', 'Point P that moves on the ellipse', 'Two rulers with magnifiers'],
+    idea: 'For every point P of a conic, the distance PF from the focus divided by the distance PM from the directrix is the same number e. For an ellipse e is less than 1. With the half axes a and b, e² = 1 − b²/a².',
+    steps: ['The long half axis is a = 4. Move the point P along the ellipse.', 'Read PF and PM with the magnifiers.', 'Repeat for at least five places.', 'Work out e and then the short half axis b.'],
+    care: ['PM is perpendicular to the directrix.', 'Use the directrix on the same side as the focus.'],
+    setup: r => ({ c: r(2.2, 3.2, 0.1), t: 60 }), controls: [{ key: 't', label: 'Move P', min: 0, max: 340, step: 20, unit: '°' }],
+    draw: (k, s) => {
+      const u = 38, O = [180, 220], b = sqrt(16 - s.c ** 2), P = [O[0] + spot(s)[0] * u, O[1] - spot(s)[1] * u], F = [O[0] + s.c * u, O[1]], D = O[0] + (16 / s.c) * u; k.ellipse(...O, 4 * u, b * u, { fill: '#eef4f8', w: 2.5, color: k.C.ink }); k.line(O[0] - 165, O[1], D + 20, O[1], { w: 1, dash: [6, 5] }); k.line(D, 20, D, 420, { color: k.C.green, w: 3 }); k.text('Directrix', D - 8, 434, { align: 'center', size: 15, color: k.C.green });
+      k.line(...P, ...F, { color: k.C.red, w: 3 }); k.line(...P, D, P[1], { color: k.C.orange, w: 3 }); const over = P[1] > O[1] ? 1 : -1; for (const [t, p, dy] of [['O', O, 17], ['F', F, -over * 17], ['P', P, over * 17 || -17], ['M', [D, P[1]], 0]]) { k.circle(...p, 4, { fill: k.C.lead }); k.text(t, p[0] + (t === 'M' ? 16 : 0), p[1] + dy, { bold: true, align: 'center' }); } k.text('a = 4', 30, 30, { bold: true });
+      eye(k, 700, 118, 76, toF(s), 'PF (red)', { step: 0.02, big: 0.1 }); eye(k, 700, 322, 76, toD(s), 'PM (orange)', { step: 0.02, big: 0.1 });
+    },
+    columns: [{ key: 't', label: 'Place', unit: '°', from: s => s.t }, { key: 'f', label: 'PF', read: s => to(toF(s), 0.01), tol: 0.02 }, { key: 'd', label: 'PM', read: s => to(toD(s), 0.01), tol: 0.02 }, { key: 'e', label: 'PF ÷ PM', calc: q => q.f / q.d, dp: 3 }],
+    unique: true, rows: 5,
+    results: [
+      { ask: 'Eccentricity e', from: rows => mean(rows.map(q => q.e)), true: s => s.c / 4, tol: 0.015 },
+      { ask: 'Half axis b = a√(1 − e²)', from: rows => 4 * sqrt(1 - mean(rows.map(q => q.e)) ** 2), true: s => sqrt(16 - s.c ** 2), tol: 0.02 },
+      { ask: 'Distance of the directrix from the centre, a/e', from: rows => 4 / mean(rows.map(q => q.e)), true: s => 16 / s.c, tol: 0.015 },
+    ],
+    why: 'With P at x = a cos θ, PF = a − ex and PM = a/e − x, so PF = e × PM for every θ. The same definition with e = 1 gives a parabola, and with e > 1 a hyperbola.',
+    trials: [0, 40, 80, 140, 220, 300].map(t => ({ set: { t } })),
+    viva: [['What is the length of the latus rectum?', '2b²/a.'], ['What is the sum of the distances from both foci?', '2a = 8 here.'], ['What is the condition for y = mx + c to touch the ellipse?', 'c² = a²m² + b².']],
+    problems: [
+      r => { const [a, b, c] = r([[5, 3, 4], [5, 4, 3], [10, 6, 8], [10, 8, 6], [13, 5, 12]]); return ask(`Find the distance between the foci of x²/${a * a} + y²/${b * b} = 1.`, 2 * c, `c² = ${a * a} − ${b * b} = ${c * c}, so 2c = ${2 * c}.`); },
+      r => { const a = r([4, 5, 8, 10]), b = r(1, 3, 1); return ask(`Find the length of the latus rectum of x²/${a * a} + y²/${b * b} = 1.`, (2 * b * b) / a, `2b²/a = 2 × ${b * b}/${a} = ${n((2 * b * b) / a)}.`); },
+      r => { const m = r(1, 3, 1), a2 = r(2, 9, 1), b2 = r(1, 8, 1); return ask(`The line y = ${co(m)}x + c touches x²/${a2} + y²/${b2} = 1. Find c².`, a2 * m * m + b2, `c² = a²m² + b² = ${a2} × ${m * m} + ${b2} = ${a2 * m * m + b2}.`); },
+    ],
+  },
+  skew({
+    id: 'jm-11',
+    aim: 'Find the shortest distance between two skew lines by measuring, and compare the place with the one from vectors.',
+    needs: ['Two rods in space with cm marks', 'Beads P and Q with a thread', 'Ruler with a magnifier'],
+    idea: 'P = a₁ + λb₁ and Q = a₂ + μb₂. PQ is shortest when it is perpendicular to both directions: PQ · b₁ = 0 and PQ · b₂ = 0. This gives two equations for λ and μ. The shortest distance is |(a₂ − a₁) · (b₁ × b₂)|/|b₁ × b₂|.',
+    steps: ['The equations of the rods are on the page. Only the height h is unknown.', 'Solve the two equations for λ and μ on paper.', 'Put the beads at these marks and read PQ.', 'Try at least five other places to check that PQ is longer there.'],
+    care: ['λ and μ are different numbers. Do not use the same letter for both lines.', 'b₁ and b₂ are unit vectors here, so λ and μ are lengths in cm.'],
+    begin: r => { const p0 = r(4, 7, 1); return { p0, q0: 5, h: r(1.6, 3, 0.1), phi: acos(0.6) / deg }; },
+    info: s => ['Rod 1: r = λ(1, 0, 0)', `Rod 2: r = (${s.p0 - 3}, −4, h)`, '+ μ(0.6, 0.8, 0)', 'λ is the mark of P,', 'μ is the mark of Q.'],
+    results: [
+      { ask: 'Shortest distance between the rods', unit: 'cm', from: rows => closest(rows).d, true: s => s.h, tol: 0.02 },
+      { ask: 'λ at the shortest distance', from: rows => closest(rows).p, true: s => s.p0, tol: 0.01 },
+      { ask: 'μ at the shortest distance', from: rows => closest(rows).q, true: s => s.q0, tol: 0.01 },
+    ],
+    why: 'b₂ has the y-part 0.8 and a₂ has −4, so Q is above rod 1 when −4 + 0.8μ = 0, that is μ = 5. Then λ is the x-part of Q. The vector b₁ × b₂ points along z, so the shortest distance is the difference in height, h.',
+    viva: [['What does the formula give for lines that meet?', '0, because a₂ − a₁, b₁ and b₂ lie in one plane.'], ['Why does the formula fail for parallel lines?', 'b₁ × b₂ = 0. Use |(a₂ − a₁) × b|/|b| instead.'], ['What is the angle between the two rods?', 'cos φ = b₁ · b₂ = 0.6, so about 53°.']],
+    problems: [
+      r => { const h = r(2, 9, 1), a = r(1, 5, 1); return ask(`Find the shortest distance between the x-axis and the line r = (${a}, 0, ${h}) + μ(0, 1, 0).`, h, `b₁ × b₂ = (0, 0, 1), and (a₂ − a₁) · (0, 0, 1) = ${h}.`); },
+      r => { const p = r(1, 6, 1), q = p + r(1, 6, 1); return ask(`Find the distance between the parallel planes 2x + 2y + z = ${3 * p} and 2x + 2y + z = ${3 * q}.`, q - p, `|${3 * q} − ${3 * p}|/√(4 + 4 + 1) = ${3 * (q - p)}/3 = ${q - p}.`); },
+      r => { const x = r(1, 5, 1), y = r(1, 5, 1), z = r(1, 5, 1), d = x + 2 * y + 2 * z + 3 * r(1, 4, 1); return ask(`Find the distance of (${x}, ${y}, ${z}) from the plane x + 2y + 2z = ${d}.`, (d - x - 2 * y - 2 * z) / 3, `|${x} + ${2 * y} + ${2 * z} − ${d}|/3 = ${(d - x - 2 * y - 2 * z) / 3}.`); },
+    ],
+  }),
+  {
+    id: 'jm-12',
+    aim: 'Show that the scalar triple product a · (b × c) is the volume of the box made by the three vectors.',
+    needs: ['Slanting box made of rods', 'Squared paper', 'Ruler'],
+    idea: 'Three vectors from one corner make a slanting box with six faces. Its volume is the area of the base times the height. The size of a × b is the area of the base, and c · (a × b)/|a × b| is the height.',
+    steps: ['Set the vectors a = a₁i, b = b₁i + b₂j and c = c₁i + c₃k.', 'Count the squares of the base in the view from above.', 'Read the height of the box on the ruler.', 'Change b₁ and c₁ only, and see what happens to the volume.', 'Compare with the determinant a₁b₂c₃ in at least five cases.'],
+    care: ['Count cut squares in pairs: two halves make one square.', 'The height is measured at right angles to the base, not along c.'],
+    setup: () => ({ a1: 3, b1: 1, b2: 2, c1: 1, c3: 3 }), controls: [['a1', 'a₁', 2, 4], ['b1', 'b₁', 0, 3], ['b2', 'b₂', 1, 3], ['c1', 'c₁', 0, 3], ['c3', 'c₃', 1, 4]].map(([key, label, min, max]) => ({ key, label, min, max, step: 1 })),
+    draw: (k, s) => {
+      const u = 36, P = k.space(60, 370, u, 18, 24), A = [s.a1, 0, 0], B = [s.b1, s.b2, 0], C = [s.c1, 0, s.c3], add = (...v) => v.reduce((p, q) => p.map((w, i) => w + q[i]), [0, 0, 0]), face = (o, p, q, fill) => k.poly([o, add(o, p), add(o, p, q), add(o, q)].map(P), { close: true, fill, alpha: 0.55 });
+      face([0, 0, 0], A, B, '#f7dc8a'); face(B, A, C, '#cfe0f7'); face([0, 0, 0], B, C, '#cfe8d5'); face(A, B, C, '#cfe8d5'); face([0, 0, 0], A, C, '#cfe0f7'); face(C, A, B, '#f0b7cd'); for (const [v, t, color] of [[A, 'a', k.C.red], [B, 'b', k.C.green], [C, 'c', k.C.blue]]) { k.arrow(...P([0, 0, 0]), ...P(v), { color, w: 3.5 }); const m = P(v.map(q => q * 0.55)); k.text(t, m[0] + (t === 'a' ? 4 : -10), m[1] + (t === 'a' ? 16 : -10), { bold: true, color, align: 'center', size: 19 }); }
+      const x0 = 430, y0 = 260, g = 34; k.text('The base from above', 550, 36, { align: 'center', size: 16 }); for (const i of range(0, 7)) k.line(x0 + i * g, 56, x0 + i * g, y0, { color: '#aebac6', w: 1 }); for (const j of range(0, 6)) k.line(x0, y0 - j * g, x0 + 7 * g, y0 - j * g, { color: '#aebac6', w: 1 }); k.poly([[0, 0], [s.a1, 0], [s.a1 + s.b1, s.b2], [s.b1, s.b2]].map(([p, q]) => [x0 + p * g, y0 - q * g]), { close: true, fill: '#f7dc8a', alpha: 0.7, w: 3 });
+      k.text('Height of the box', 730, 36, { align: 'center', size: 16 }); const at = k.scale(735, 90, 300, 0, 6, { vertical: true, step: 0.1, big: 1 }); k.rect(695, at(s.c3), 40, at(0) - at(s.c3), { fill: '#cfe0f7' }); k.text(`a = (${s.a1}, 0, 0)   b = (${s.b1}, ${s.b2}, 0)   c = (${s.c1}, 0, ${s.c3})`, 400, 425, { align: 'center' });
+    },
+    columns: [...[['a1', 'a₁'], ['b1', 'b₁'], ['b2', 'b₂'], ['c1', 'c₁'], ['c3', 'c₃']].map(([key, label]) => ({ key, label, from: s => s[key] })), { key: 'S', label: 'Area of the base', read: s => s.a1 * s.b2, tol: 0.5 }, { key: 'H', label: 'Height', read: s => s.c3, tol: 0.1 }, { key: 'V', label: 'Area × height', calc: q => q.S * q.H, dp: 1 }, { key: 'T', label: 'a · (b × c)', calc: q => q.a1 * q.b2 * q.c3, dp: 0 }],
+    unique: true, rows: 5,
+    results: [
+      { ask: 'Volume ÷ a · (b × c), mean of your table', from: rows => mean(rows.map(q => q.V / q.T)), true: () => 1, tol: 0.02 },
+      { ask: 'When only b₁ or c₁ changes, the volume', pick: ['Grows', 'Becomes smaller', 'Stays the same'], answer: () => 'Stays the same' },
+      { ask: 'If a · (b × c) = 0, the three vectors', pick: ['Lie in one plane', 'Are perpendicular to each other', 'Have equal length'], answer: () => 'Lie in one plane' },
+    ],
+    why: 'b₁ and c₁ only push the box over sideways, which changes neither the base area nor the height. The determinant with the rows a, b and c is a₁b₂c₃, the same number. Its sign tells you whether the vectors are right-handed.',
+    trials: [[3, 1, 2, 1, 3], [3, 3, 2, 0, 3], [2, 0, 3, 2, 4], [4, 2, 1, 3, 2], [4, 1, 3, 1, 1], [2, 3, 2, 2, 2]].map(([a1, b1, b2, c1, c3]) => ({ set: { a1, b1, b2, c1, c3 } })),
+    viva: [['What is the volume of the tetrahedron made by a, b and c?', 'One sixth of |a · (b × c)|.'], ['What happens if two of the vectors change places?', 'The product changes its sign.'], ['What is [a b b]?', '0, because two vectors are the same.']],
+    problems: [
+      r => { const p = r(1, 5, 1), q = r(1, 5, 1), t = r(1, 4, 1); return ask(`Find a · (b × c) for a = (1, ${p}, 0), b = (0, 1, ${q}), c = (${t}, 0, 1).`, 1 + p * q * t, `Determinant = 1(1 − 0) − ${p}(0 − ${q} × ${t}) = ${1 + p * q * t}.`); },
+      r => { const a = r(1, 5, 1), b = r(1, 5, 1), c = 6 * r(1, 4, 1); return ask(`Find the volume of the tetrahedron with the corners O, (${a}, 0, 0), (0, ${b}, 0) and (0, 0, ${c}).`, (a * b * c) / 6, `|a · (b × c)|/6 = ${a} × ${b} × ${c}/6 = ${(a * b * c) / 6}.`); },
+      r => { const p = r(2, 9, 1), q = r(2, 9, 1); return ask(`For which λ do (1, 1, 1), (1, ${p}, 1) and (${q}, 0, λ) lie in one plane?`, q, `The determinant is 1(${p}λ) − 1(λ − ${q}) + 1(0 − ${p * q}) = ${p - 1}(λ − ${q}). It is zero for λ = ${q}.`); },
+    ],
+  },
+  {
+    id: 'jm-13',
+    aim: "Test Bayes' theorem with two bags of red and white balls.",
+    needs: ['Two equal bags', '10 red or white balls for each bag', 'Fair coin', 'Table for tally marks'],
+    idea: "A coin picks the bag, and one ball is drawn from it. Suppose the ball is red. How likely is it that it came from bag 1? By Bayes' theorem P(1 | red) = ½p₁/(½p₁ + ½p₂), where p₁ and p₂ are the parts of red balls in the bags.",
+    steps: ['Set the number of red balls in each bag.', 'Draw 2000 times, always putting the ball back.', 'Read how many red balls came from bag 1 and how many from bag 2.', 'Work out the part of all red balls that came from bag 1.', 'Repeat with at least four fillings and compare with the theorem.'],
+    care: ['Look only at the draws that gave a red ball.', 'P(1 | red) is not the same as P(red | 1).'],
+    setup: () => ({ r1: 7, r2: 3, n1: 0, n2: 0, all: 0 }), controls: [{ key: 'r1', label: 'Red balls in bag 1', min: 1, max: 9, step: 1 }, { key: 'r2', label: 'Red balls in bag 2', min: 1, max: 9, step: 1 }, { label: 'Draw 500 times', act: s => { for (let i = 0; i < 500; i++) { const one = s.r(1, 2, 1) === 1, red = s.r(1, 10, 1) <= (one ? s.r1 : s.r2); s.all++; if (red) one ? s.n1++ : s.n2++; } }, when: s => s.all < 2000 }],
+    change: s => { s.n1 = s.n2 = s.all = 0; },
+    draw: (k, s) => {
+      [['Bag 1', s.r1, 130], ['Bag 2', s.r2, 330]].forEach(([t, red, x]) => { k.poly([[x - 50, 90], [x - 80, 270], [x + 80, 270], [x + 50, 90]], { close: true, fill: '#f3ead6' }); range(0, 9).forEach(i => k.circle(x - 48 + (i % 4) * 32, 246 - floor(i / 4) * 36, 13, { fill: i < red ? k.C.red : k.C.white })); k.text(t, x, 66, { align: 'center', bold: true }); k.text(`${red} red, ${10 - red} white`, x, 296, { align: 'center', size: 16 }); });
+      k.text(`Draws so far: ${s.all}`, 230, 350, { align: 'center' }); k.text('Red balls drawn', 620, 40, { align: 'center', bold: true }); eye(k, 530, 170, 76, s.n1, 'From bag 1', { step: 1, big: 10, min: 0 }); eye(k, 710, 170, 76, s.n2, 'From bag 2', { step: 1, big: 10, min: 0 }); k.text('Red balls only: which bag', 620, 300, { align: 'center', size: 16 }); k.text('did they come from?', 620, 324, { align: 'center', size: 16 });
+    },
+    columns: [{ key: 'r1', label: 'Red in bag 1', from: s => s.r1 }, { key: 'r2', label: 'Red in bag 2', from: s => s.r2 }, { key: 'n1', label: 'Red from bag 1', read: s => s.n1, tol: 1, when: s => s.all === 2000 || 'Draw 2000 times first.' }, { key: 'n2', label: 'Red from bag 2', read: s => s.n2, tol: 1 }, { key: 'e', label: 'Part from bag 1', calc: q => q.n1 / (q.n1 + q.n2), dp: 3 }, { key: 'b', label: "Bayes' theorem", calc: q => q.r1 / (q.r1 + q.r2), dp: 3 }],
+    unique: true, rows: 4,
+    results: [
+      { ask: "Part from bag 1 ÷ Bayes' theorem, mean of your table", from: rows => mean(rows.map(q => q.e / q.b)), true: () => 1, tol: 0.08 },
+      { ask: 'Bag 1 has 8 red balls and bag 2 has 2. A red ball came from bag 1 with the probability', from: () => 0.8, true: () => 0.8, tol: 0.005 },
+      { ask: 'Without looking at the ball, the probability of bag 1 is', pick: ['1/2', 'p₁', 'p₁/(p₁ + p₂)'], answer: () => '1/2' },
+    ],
+    why: 'Before you see the ball, both bags have the probability ½. The red colour is a hint and changes this value. If both bags hold the same number of red balls, the colour tells you nothing and ½ stays.',
+    trials: [[7, 3], [5, 5], [8, 4], [6, 9], [9, 3]].map(([r1, r2]) => ({ set: { r1, r2 }, do: Array(4).fill('Draw 500 times') })),
+    viva: [['What are prior and posterior probability?', 'The probability before and after you use the new information.'], ['Which rule gives P(red)?', 'The theorem of total probability: ½p₁ + ½p₂.'], ['Why can a good medical test give many false alarms?', 'If the illness is rare, the few false results among many healthy people can outnumber the true ones.']],
+    problems: [
+      r => { const [a, b] = r([[3, 1], [6, 2], [1, 3], [2, 6], [4, 1], [1, 4], [8, 2], [5, 5]]); return ask(`Bag 1 has ${a} red balls out of 10 and bag 2 has ${b} out of 10. A bag is chosen at random and a red ball is drawn. Find P(bag 1 | red).`, a / (a + b), `${a}/(${a} + ${b}) = ${n(a / (a + b))}.`); },
+      r => { const p = r([20, 40, 60, 80]), a = r(2, 8, 1), b = r(1, 9, 1); return ask(`A bag is chosen with P(1) = ${p / 100} and P(2) = ${(100 - p) / 100}. The parts of red balls are ${a / 10} and ${b / 10}. Find P(red).`, (p * a + (100 - p) * b) / 1000, `${p / 100} × ${a / 10} + ${(100 - p) / 100} × ${b / 10} = ${n((p * a + (100 - p) * b) / 1000)}.`); },
+      r => { const m = r(2, 6, 1), p = r([0.5, 0.2, 0.1]); return ask(`An event has the probability ${p} in one trial. Find the variance of the number of times it happens in ${10 * m} independent trials.`, 10 * m * p * (1 - p), `np(1 − p) = ${10 * m} × ${p} × ${n(1 - p)} = ${n(10 * m * p * (1 - p))}.`); },
+    ],
+  },
+  {
+    id: 'jm-14',
+    aim: 'Count the solutions of equations such as sin mx = c from the graph and find the rule.',
+    needs: ['Graphs of sin, cos and tan', 'Ruler as a level line'],
+    idea: 'The solutions of sin mx = c are the x-values where the curve y = sin mx meets the level line y = c. Between 0 and 2π the curve sin mx makes m complete waves, and a level line normally meets each wave twice.',
+    steps: ['Choose the function, the number m and the level c.', 'Count the points where the line meets the curve for 0 ≤ x < 2π.', 'Try levels between −1 and 1, equal to 1, and above 1.', 'Take at least eight cases, with all three functions.', 'Write the rule for the number of solutions.'],
+    care: ['x = 2π is not included. A meeting point at the right edge does not count.', 'A point where the line only touches the curve counts once.'],
+    setup: () => ({ f: 'sin', m: 2, c: 0.5 }), controls: [{ key: 'f', label: 'Function', options: ['sin', 'cos', 'tan'] }, { key: 'm', label: 'm', min: 1, max: 4, step: 1 }, { key: 'c', label: 'Level c', min: -1.5, max: 1.5, step: 0.5 }],
+    draw: (k, s) => {
+      const g = k.graph(60, 60, 680, 310, { xmin: 0, xmax: 2 * PI, ymin: -2, ymax: 2, nx: 8, ny: 8, numbers: false }); ['0', 'π/2', 'π', '3π/2', '2π'].forEach((t, i) => k.text(t, g.X((i * PI) / 2), 388, { align: 'center', size: 15 })); [-2, -1, 1, 2].forEach(v => k.text(n(v), 50, g.Y(v), { align: 'right', size: 15 }));
+      if (s.f === 'tan') for (const i of range(0, 2 * s.m)) g.plot(q => Math.tan(s.m * q), { w: 3 }, max(0, ((i - 0.5) * PI) / s.m + 1e-3), min(2 * PI, ((i + 0.5) * PI) / s.m - 1e-3)); else g.plot(q => Math[s.f](s.m * q), { w: 3 }); g.line([[0, s.c], [2 * PI, s.c]], { color: k.C.red, w: 2.5 });
+      k.text(`${s.f} ${co(s.m)}x = ${n(s.c)}`, 400, 28, { align: 'center', bold: true, size: 20 }); k.text('Blue: the curve. Red: the level line. Count for 0 ≤ x < 2π.', 400, 424, { align: 'center', size: 16 });
+    },
+    columns: [{ key: 'f', label: 'Function', from: s => s.f }, { key: 'm', label: 'm', from: s => s.m }, { key: 'c', label: 'c', from: s => s.c }, { key: 'N', label: 'Number of solutions', read: solutions, tol: 0.1 }, { key: 'q', label: 'Solutions ÷ m', calc: q => q.N / q.m, dp: 1 }],
+    unique: true, rows: 8,
+    results: [
+      { ask: 'Number of solutions of sin 10x = 0.3 for 0 ≤ x < 2π', from: rows => 10 * mean(rows.filter(q => q.f === 'sin' && abs(q.c) < 1).map(q => q.q)), true: () => 20, tol: 0.001 },
+      { ask: 'Number of solutions of cos 7x = 1 for 0 ≤ x < 2π', from: rows => 7 * mean(rows.filter(q => q.f === 'cos' && q.c === 1).map(q => q.q)), true: () => 7, tol: 0.001 },
+      { ask: 'Which equation has solutions for every c?', pick: ['sin x = c', 'cos x = c', 'tan x = c'], answer: () => 'tan x = c' },
+    ],
+    why: 'For |c| < 1, sin mx = c and cos mx = c have 2m solutions. For c = ±1 the line only touches each wave, which gives m solutions, and for |c| > 1 there are none. tan mx has the period π/m and meets every level once in each period, so it has 2m solutions.',
+    trials: [['sin', 2, 0.5], ['sin', 3, -0.5], ['sin', 1, 1], ['sin', 4, 0], ['cos', 2, 1], ['cos', 3, 0.5], ['cos', 1, 1.5], ['tan', 2, 1.5], ['tan', 3, -1]].map(([f, m, c]) => ({ set: { f, m, c } })),
+    viva: [['What is the general solution of sin x = sin α?', 'x = nπ + (−1)ⁿα.'], ['What is the general solution of tan x = tan α?', 'x = nπ + α.'], ['What is the greatest value of 3 sin x + 4 cos x?', '5.']],
+    problems: [
+      r => { const m = r(2, 9, 1); return ask(`How many solutions has sin ${m}x = 1/2 for 0 ≤ x < 2π?`, 2 * m, `There are ${m} waves with 2 solutions each: ${2 * m}.`); },
+      r => { const [a, b, c] = r([[3, 4, 5], [5, 12, 13], [8, 15, 17], [7, 24, 25], [6, 8, 10]]), d = r(1, 9, 1); return ask(`Find the greatest value of ${a} sin x + ${b} cos x + ${d}.`, c + d, `√(${a}² + ${b}²) + ${d} = ${c} + ${d} = ${c + d}.`); },
+      r => { const m = r(1, 5, 1); return ask(`How many solutions has 2 sin²(${co(m)}x) = 1 for 0 ≤ x < 2π?`, 4 * m, `sin ${co(m)}x = ±1/√2. Each sign gives ${2 * m} solutions, together ${4 * m}.`); },
     ],
   },
 ];

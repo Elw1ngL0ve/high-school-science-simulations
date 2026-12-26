@@ -1,3 +1,5 @@
+import { protractor } from './m9a.js';
+
 const rad = d => (d * Math.PI) / 180, deg = a => (a * 180) / Math.PI, mean = list => list.reduce((t, v) => t + v, 0) / list.length;
 const near = (v, step) => +(Math.round(v / step) * step).toFixed(4);
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -51,6 +53,33 @@ const gapOf = s => { const [a, b] = ends(s); return size(go(b, -1, a)); };
 
 // m12b-9: plane with unit normal n at distance d from O.
 const bead = s => [s.x, s.y, s.drop ? (s.d - s.n[0] * s.x - s.n[1] * s.y) / s.n[2] : s.z];
+
+// m12b-10 and 11: planes by their equations, as [normal, right-hand side].
+const FIRST = { 'x + 2y + 2z = 6': [[1, 2, 2], 6], '2x + 3y + 6z = 7': [[2, 3, 6], 7], 'x + y = 2': [[1, 1, 0], 2] }, SECOND = { '2x − y + 2z = 3': [[2, -1, 2], 3], 'x − 2y + 2z = 1': [[1, -2, 2], 1], 'z = 1': [[0, 0, 1], 1] };
+const cosine = (p, q) => Math.abs(dot(FIRST[p][0], SECOND[q][0])) / size(FIRST[p][0]) / size(SECOND[q][0]);
+const away = s => { const [n, d] = FIRST[s.plane]; return (dot(n, [s.x, s.y, s.z]) - d) / size(n); };
+
+// m12b-12 and jm-11: beads P and Q on two straight rods that do not meet. The rods come closest at p0 and q0, h apart, and make the angle phi.
+const thread = s => { const a = s.p - s.p0, b = s.q - s.q0; return Math.sqrt(s.h ** 2 + a * a + b * b - 2 * a * b * Math.cos(rad(s.phi))); };
+export const skew = ({ begin, info, ...lab }) => {
+  let page;
+  return {
+    setup: r => (page = { p: 0, q: 0, turn: 25, tilt: 25, ...begin(r) }), controls: [{ key: 'p', label: 'Bead P', min: 0, max: 8, step: 1, unit: 'cm' }, { key: 'q', label: 'Bead Q', min: 0, max: 8, step: 1, unit: 'cm' }, ...VIEW],
+    draw: (k, s) => {
+      const X = k.space(280, 222, 28, s.turn, s.tilt), one = q => [q - s.p0, 0, -s.h / 2], two = q => [(q - s.q0) * Math.cos(rad(s.phi)), (q - s.q0) * Math.sin(rad(s.phi)), s.h / 2];
+      for (const [f, color, name] of [[one, k.C.blue, 'Rod 1'], [two, k.C.green, 'Rod 2']]) { k.line(...X(f(-0.6)), ...X(f(8.6)), { color, w: 4 }); for (let i = 0; i <= 8; i++) { const [x, y] = X(f(i)); k.circle(x, y, 3, { fill: k.C.white, w: 1 }); if (i % 4 === 0) k.text(i, x, y + 16, { size: 14, align: 'center', color }); } k.text(name, X(f(8.6))[0] + 8, X(f(8.6))[1] - 12, { size: 15, color }); }
+      const [P, Q] = [X(one(s.p)), X(two(s.q))]; k.line(...P, ...Q, { color: k.C.red, w: 2.5 }); k.circle(...P, 7, { fill: k.C.blue }); k.circle(...Q, 7, { fill: k.C.green }); k.text('P', P[0] - 14, P[1] - 12, { bold: true, align: 'center' }); k.text('Q', Q[0] - 14, Q[1] - 12, { bold: true, align: 'center' });
+      k.text('Length of the thread PQ (cm)', 660, 40, { align: 'center', size: 16 }); k.eyepiece(660, 150, 92, thread(s), { step: 0.02, big: 0.1 }); info(s).forEach((t, i) => k.text(t, 545, 290 + i * 28, { size: 16 }));
+    },
+    columns: [{ key: 'p', label: 'P at', unit: 'cm', from: s => s.p }, { key: 'q', label: 'Q at', unit: 'cm', from: s => s.q }, { key: 'd', label: 'PQ', unit: 'cm', read: s => near(thread(s), 0.01), tol: 0.02 }, { key: 'd2', label: 'PQ²', unit: 'cm²', calc: q => q.d ** 2, dp: 2 }],
+    unique: true, rows: 6, trials: [[0, 0], [8, 0], [0, 8], [8, 8], null, [4, 0]].map(v => ({ set: v ? { p: v[0], q: v[1] } : { get p() { return page.p0; }, get q() { return page.q0; } } })), ...lab,
+  };
+};
+export const closest = rows => rows.reduce((a, b) => (b.d < a.d ? b : a));
+
+// m12b-13: events for a red and a blue die.
+const EVENTS = { 'Sum is 8': (a, b) => a + b === 8, 'Sum is 10 or more': (a, b) => a + b >= 10, 'Both dice show the same': (a, b) => a === b, 'At least one 5': (a, b) => a === 5 || b === 5 }, KNOWN = { 'Red die shows 4': a => a === 4, 'Red die is even': a => a % 2 === 0, 'Sum is even': (a, b) => (a + b) % 2 === 0, 'Sum is more than 6': (a, b) => a + b > 6 };
+const throws = f => [1, 2, 3, 4, 5, 6].flatMap(a => [1, 2, 3, 4, 5, 6].filter(b => f(a, b)).map(b => [a, b])).length;
 
 export default [
   {
@@ -427,5 +456,90 @@ export default [
       ['What does d = 0 mean?', 'The plane passes through the origin.'],
       ['Are 2, 2 and 1 direction cosines?', 'No. They are direction ratios. Direction cosines must have squares that add up to 1.'],
     ],
+  },
+  {
+    id: 'm12b-10',
+    aim: 'Measure the angle between two planes and compare it with the angle from their normals.',
+    needs: ['Two sheets of thick card with a slit', 'Two pins as normals', 'Protractor', 'Paper and pencil'],
+    idea: 'Two planes meet in a line. If you look along this line, both planes look like straight lines, and you can measure the angle between them. The normals n₁ and n₂ make the same angle, so cos θ = |n₁ · n₂|/(|n₁||n₂|).',
+    steps: ['Choose the two planes.', 'Look at the drawing on the right, which shows both planes from the side.', 'Read the angle with the protractor.', 'Repeat for at least five pairs.', 'Compare your reading with the angle from the formula.'],
+    care: ['Look exactly along the line where the planes meet. From any other side the angle looks different.', 'Take the acute angle between the planes.'],
+    setup: () => ({ one: 'x + 2y + 2z = 6', two: '2x − y + 2z = 3' }), controls: [{ key: 'one', label: 'Plane 1', options: Object.keys(FIRST) }, { key: 'two', label: 'Plane 2', options: Object.keys(SECOND) }],
+    draw: (k, s) => {
+      const a = FIRST[s.one][0], b = SECOND[s.two][0], d = unit(cross(a, b)), P = k.space(165, 250, 62, 30, 24), board = (n, fill, color) => { const v = unit(cross(n, d)), at = (i, j) => P(go(go([0, 0, 0], i * 1.5, d), j * 1.5, v)); k.poly([at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)], { close: true, fill, alpha: 0.65, color }); k.arrow(...P([0, 0, 0]), ...P(go([0, 0, 0], 1.4, unit(n))), { color, w: 3 }); };
+      board(a, '#cfe0f7', k.C.blue); board(b, '#f7d5ae', '#a5530f'); k.line(...P(go([0, 0, 0], -1.7, d)), ...P(go([0, 0, 0], 1.7, d)), { color: k.C.red, w: 3 }); k.text('Both planes and their normals', 165, 30, { align: 'center', size: 16 }); k.text('Red: the line where they meet', 165, 425, { align: 'center', size: 15, color: k.C.red });
+      const t = Math.acos(cosine(s.one, s.two)), O = [420, 330], A = [600, 330], B = [420 + 180 * Math.cos(t), 330 - 180 * Math.sin(t)]; k.line(...O, ...A, { color: k.C.blue, w: 4 }); k.line(...O, ...B, { color: '#a5530f', w: 4 }); protractor(k, A, O, B, [705, 200]); k.text('Seen along the red line', 500, 30, { align: 'center', size: 16 }); k.text('Plane 1', 612, 348, { color: k.C.blue, size: 15 });
+    },
+    columns: [{ key: 'one', label: 'Plane 1', from: s => s.one }, { key: 'two', label: 'Plane 2', from: s => s.two }, { key: 't', label: 'Angle measured', unit: '°', read: s => Math.round(deg(Math.acos(cosine(s.one, s.two)))), tol: 1 }, { key: 'c', label: '|n₁ · n₂| ÷ (|n₁||n₂|)', calc: q => cosine(q.one, q.two), dp: 3 }, { key: 'f', label: 'Angle from the formula', unit: '°', calc: q => deg(Math.acos(cosine(q.one, q.two))), dp: 1 }],
+    unique: true, rows: 5,
+    results: [
+      { ask: 'Measured angle ÷ angle from the formula, mean of your table', from: rows => mean(rows.map(q => q.t / q.f)), true: () => 1, tol: 0.02 },
+      { ask: 'Two planes are perpendicular when', pick: ['n₁ · n₂ = 0', 'n₁ × n₂ = 0', '|n₁| = |n₂|'], answer: () => 'n₁ · n₂ = 0' },
+    ],
+    why: 'Each normal is perpendicular to its plane. If you turn both planes by 90° around their common line, they fall on the normals, so the angles are equal. The right-hand sides of the equations do not matter: they only shift the planes.',
+    trials: [[0, 0], [0, 1], [1, 0], [2, 2], [1, 2], [0, 2]].map(([i, j]) => ({ set: { one: Object.keys(FIRST)[i], two: Object.keys(SECOND)[j] } })),
+    viva: [['When are two planes parallel?', 'When their normals are parallel, that is n₁ = λn₂.'], ['What is the direction of the line where two planes meet?', 'n₁ × n₂.'], ['What is the angle between the planes x = 1 and y = 2?', '90°.']],
+  },
+  {
+    id: 'm12b-11',
+    aim: 'Measure the distance of a point from a plane and compare it with the formula.',
+    needs: ['Card as the plane', 'Pin with a bead as the point P', 'Set square and ruler'],
+    idea: 'The distance is the length of the perpendicular from P to the plane. For P(x₁, y₁, z₁) and the plane ax + by + cz = d it is |ax₁ + by₁ + cz₁ − d|/√(a² + b² + c²).',
+    steps: ['Choose the plane and the point P.', 'Read the length of the perpendicular PF on the ruler.', 'Repeat for at least five cases, with two planes.', 'Compare with the formula.'],
+    care: ['Measure along the perpendicular. Every other line from P to the plane is longer.', 'Put the set square firmly on the plane.'],
+    setup: () => ({ plane: 'x + 2y + 2z = 6', x: 3, y: 2, z: 4 }), controls: [{ key: 'plane', label: 'Plane', options: Object.keys(FIRST) }, ...['x', 'y', 'z'].map(q => ({ key: q, label: `${q} of P`, min: 0, max: 4, step: 1, unit: 'cm' }))],
+    draw: (k, s) => {
+      const P = k.space(190, 330, 34, 30, 22), n = unit(FIRST[s.plane][0]), D = away(s), B = [s.x, s.y, s.z], F = go(B, -D, n), u = unit(cross(n, Math.abs(n[2]) > 0.95 ? [1, 0, 0] : [0, 0, 1])), v = cross(n, u); [[5, 0, 0], [0, 5, 0], [0, 0, 5]].forEach((e, i) => { k.arrow(...P([0, 0, 0]), ...P(e), { color: k.C.soft, w: 1.5 }); k.text('xyz'[i], ...P(e.map(q => q * 1.08)), { color: k.C.soft, align: 'center', bold: true }); });
+      k.poly([[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([a, b]) => P(go(go(F, 1.9 * a, u), 1.9 * b, v))), { close: true, fill: '#9cc4e4', alpha: 0.5, color: k.C.blue }); k.line(...P(B), ...P(F), { color: k.C.red, w: 3 }); k.circle(...P(F), 4, { fill: k.C.red, color: null }); k.circle(...P(B), 7, { fill: k.C.orange }); k.text(`P(${B.join(', ')})`, 24, 26, { bold: true }); k.text(s.plane, 24, 52, { color: k.C.blue });
+      const y = 385, u2 = 60; k.text('Seen from the side of the plane', 610, 26, { align: 'center', size: 16 }); k.line(470, y, 750, y, { color: k.C.blue, w: 4 }); k.text('Plane', 500, y + 20, { color: k.C.blue, align: 'center', size: 15 }); k.line(600, y, 600, y - Math.abs(D) * u2, { color: k.C.red, w: 3 }); ruler(k, 602, y, -90, u2, Math.ceil(Math.abs(D) + 0.2)); k.circle(600, y - Math.abs(D) * u2, 7, { fill: k.C.orange }); k.text('P', 580, y - Math.abs(D) * u2 - 6, { align: 'center', bold: true }); k.text('F', 584, y + 18, { align: 'center', bold: true });
+    },
+    columns: [{ key: 'plane', label: 'Plane', from: s => s.plane }, ...['x', 'y', 'z'].map(q => ({ key: q, label: q, from: s => s[q] })), { key: 'D', label: 'PF', unit: 'cm', read: s => near(Math.abs(away(s)), 0.1), tol: 0.1, when: s => Math.abs(away(s)) > 0.05 || 'P lies on the plane. Choose another point.' }, { key: 'f', label: 'Formula', unit: 'cm', calc: q => Math.abs(away(q)), dp: 2 }],
+    unique: true, rows: 5,
+    results: [
+      { ask: 'PF ÷ formula, mean of your table', from: rows => mean(rows.map(q => q.D / q.f)), true: () => 1, tol: 0.03 },
+      { ask: 'Distance of the origin from the plane 2x + 3y + 6z = 7', from: () => 1, true: () => 1, tol: 0.01 },
+    ],
+    why: 'The vector from any point of the plane to P has a part along the normal and a part in the plane. Only the part along the unit normal counts for the distance. The sign before you take the absolute value tells you on which side of the plane P lies.',
+    trials: [[0, 3, 2, 4], [0, 0, 1, 0], [0, 4, 4, 1], [1, 2, 3, 1], [1, 4, 1, 3], [2, 4, 3, 0]].map(([i, x, y, z]) => ({ set: { plane: Object.keys(FIRST)[i], x, y, z } })),
+    viva: [['How far apart are the parallel planes x + 2y + 2z = 3 and x + 2y + 2z = 9?', '|9 − 3|/3 = 2.'], ['What is the foot of the perpendicular?', 'The point F of the plane that is nearest to P.'], ['How far is (1, 2, 3) from the plane z = 0?', '3.']],
+  },
+  skew({
+    id: 'm12b-12',
+    aim: 'Find the shortest distance between two skew lines by measuring.',
+    needs: ['Two rods fixed at different heights and in different directions', 'Two beads that slide on the rods', 'Thread and ruler', 'Set square'],
+    idea: 'Skew lines are not parallel and do not meet. Join a point P of one line to a point Q of the other. The length PQ is shortest when PQ is perpendicular to both lines.',
+    steps: ['Put the beads P and Q somewhere on the rods and read PQ.', 'Move P until PQ is as short as possible.', 'Then move Q until PQ is as short as possible.', 'Go on in turn until PQ no longer gets shorter.', 'Turn the view and look at the angles at P and Q.'],
+    care: ['Keep the thread straight.', 'Moving P alone is not enough. The best place of P depends on Q.'],
+    begin: r => ({ p0: r(2, 6, 1), q0: r(2, 6, 1), h: r(1.6, 3, 0.1), phi: r([50, 60, 70]) }), info: () => ['The marks on the rods', 'are 1 cm apart.'],
+    results: [
+      { ask: 'Shortest distance between the rods', unit: 'cm', from: rows => closest(rows).d, true: s => s.h, tol: 0.02 },
+      { ask: 'At the shortest distance, PQ is perpendicular to', pick: ['Rod 1 only', 'Rod 2 only', 'Both rods'], answer: () => 'Both rods' },
+    ],
+    why: 'If PQ were not perpendicular to a rod, you could slide the bead along that rod and make PQ shorter. For the lines r = a₁ + λb₁ and r = a₂ + μb₂ the shortest distance is |(a₂ − a₁) · (b₁ × b₂)|/|b₁ × b₂|.',
+    viva: [['What is the shortest distance of two lines that meet?', '0.'], ['Can two lines in one plane be skew?', 'No. In one plane they meet or are parallel.'], ['Give an example of skew lines in a room.', 'An edge of the ceiling and an edge of the floor that is not parallel to it.']],
+  }),
+  {
+    id: 'm12b-13',
+    aim: 'Find the conditional probability of an event A when an event B has already happened, for a throw of two dice.',
+    needs: ['Two dice, one red and one blue', 'Table of the 36 outcomes', 'Coloured counters'],
+    idea: 'If you know that B has happened, only the outcomes in B are left. So P(A | B) = n(A and B)/n(B). The yellow squares of the table are the outcomes in B, and a red ring marks the outcomes in A.',
+    steps: ['Choose the event A and the known event B.', 'Count the yellow squares, n(B).', 'Count the yellow squares with a red ring, n(A and B).', 'Repeat for at least six pairs of events.', 'Compare P(A | B) with P(A).'],
+    care: ['Count rings on yellow squares only.', 'P(A | B) and P(B | A) are different in general.'],
+    setup: () => ({ A: 'Sum is 8', B: 'Red die shows 4' }), controls: [{ key: 'A', label: 'Event A', options: Object.keys(EVENTS) }, { key: 'B', label: 'Known event B', options: Object.keys(KNOWN) }],
+    draw: (k, s) => {
+      k.text('Blue die', 330, 22, { align: 'center', color: k.C.blue }); k.text('Red die', 52, 238, { align: 'center', color: k.C.red }); for (let i = 1; i <= 6; i++) { k.text(i, 98, 85 + (i - 1) * 62, { align: 'center', bold: true, color: k.C.red }); k.text(i, 154 + (i - 1) * 74, 44, { align: 'center', bold: true, color: k.C.blue }); }
+      for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) { const x = 118 + (b - 1) * 74, y = 56 + (a - 1) * 62; k.rect(x, y, 70, 58, { fill: KNOWN[s.B](a, b) ? '#f9e08c' : k.C.white, w: 1 }); if (EVENTS[s.A](a, b)) k.ellipse(x + 35, y + 29, 30, 21, { color: k.C.red, w: 3 }); k.text(`${a}, ${b}`, x + 35, y + 29, { align: 'center' }); }
+      k.text('Red ring: event A', 590, 120, { color: k.C.red }); k.text(s.A, 590, 146, { bold: true, size: 16 }); k.text('Yellow: known event B', 590, 200); k.text(s.B, 590, 226, { bold: true, size: 16 });
+    },
+    columns: [{ key: 'A', label: 'A', from: s => s.A }, { key: 'B', label: 'B', from: s => s.B }, { key: 'n', label: 'n(B)', read: s => throws(KNOWN[s.B]), tol: 0.1 }, { key: 'm', label: 'n(A and B)', read: s => throws((a, b) => EVENTS[s.A](a, b) && KNOWN[s.B](a, b)), tol: 0.1 }, { key: 'p', label: 'P(A | B)', calc: q => q.m / q.n, dp: 3 }],
+    unique: true, rows: 6,
+    results: [
+      { ask: 'P(sum is 8 | red die shows 4)', from: rows => rows.find(q => q.A === 'Sum is 8' && q.B === 'Red die shows 4')?.p, true: () => 1 / 6, tol: 0.005 },
+      { ask: 'P(both dice show the same | sum is even)', from: rows => rows.find(q => q.A === 'Both dice show the same' && q.B === 'Sum is even')?.p, true: () => 1 / 3, tol: 0.005 },
+      { ask: 'A and B are independent when', pick: ['P(A | B) = P(A)', 'P(A | B) = 0', 'P(A | B) = P(B)'], answer: () => 'P(A | B) = P(A)' },
+    ],
+    why: 'Dividing both counts by 36 gives P(A | B) = P(A and B)/P(B). For a double and a red 4, P(A | B) = 1/6 = P(A), so these events are independent. For a double and an even sum, B makes A more likely: 1/3 instead of 1/6.',
+    trials: [['Sum is 8', 'Red die shows 4'], ['Both dice show the same', 'Sum is even'], ['Both dice show the same', 'Red die shows 4'], ['Sum is 10 or more', 'Sum is more than 6'], ['At least one 5', 'Red die is even'], ['Sum is 8', 'Sum is even']].map(([A, B]) => ({ set: { A, B } })),
+    viva: [['What is P(B | B)?', '1.'], ['What is P(A | B) if A and B cannot happen together?', '0.'], ['State the multiplication rule.', 'P(A and B) = P(B) × P(A | B).']],
   },
 ];
