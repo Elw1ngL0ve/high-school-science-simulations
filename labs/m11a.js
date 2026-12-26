@@ -584,7 +584,7 @@ export default [
       { ask: 'i⁴⁷ is', pick: ['1', '−1', 'i', '−i'], answer: () => '−i' },
     ],
     why: 'Each multiplication by i is a quarter turn anticlockwise and does not change the length. Two quarter turns point the arrow the opposite way, so i² = −1. The powers repeat after 4, and 47 = 4 × 11 + 3, so i⁴⁷ = i³ = −i.',
-    trials: [...each(4, () => ({ do: ['Multiply by i'], wait: 1 })), ...each(3, () => ({ set: { a: 3, b: 2 }, do: ['Multiply by i'], wait: 1 }))],
+    trials: [...each(4, () => ({ do: ['Multiply by i'], wait: 1 })), ...each(3, i => ({ set: i ? {} : { a: 3, b: 2 }, do: ['Multiply by i'], wait: 1 }))],
     viva: [
       ['What does multiplying by −1 do to the arrow?', 'It makes a half turn, the same as multiplying by i twice.'],
       ['What does dividing by i do?', 'It turns the arrow a quarter turn clockwise, because 1/i = −i.'],

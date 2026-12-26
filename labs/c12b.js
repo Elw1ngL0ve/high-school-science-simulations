@@ -55,6 +55,10 @@ const dba = q => Math.min((q.bz * 1.04) / 106.1 / 2, (q.ac * 0.79) / 58.1) * 234
 const nitro = q => Math.min(q.am / 135.2, q.ni * 0.0158) * 180.2;
 const azo = q => Math.min((q.an * 1.02) / 93.1, q.no / 69, q.nap / 144.2) * 248.3;
 
+// c12b-7 and c12b-8: what each kind of sample does in each test.
+const yes = (list, good, bad = 'No change') => c => (list.includes(c) ? good : bad);
+const PURPLE = '#7b2a78', manganate = { liquid: PURPLE, colours: () => ({ from: clear, to: '#f3c6dc', deep: '#a83a88' }) };
+
 export default [
   prep({
     id: 'c12b-1',
@@ -236,4 +240,94 @@ export default [
       ['What removes extra nitrous acid?', 'A little urea. It reacts to give nitrogen, carbon dioxide and water.'],
     ],
   }),
+  bottles({
+    id: 'c12b-7',
+    aim: 'Find the functional group in organic compounds by simple tests.',
+    needs: ['Organic samples A, B and C', 'Sodium hydrogencarbonate, neutral ferric chloride, ceric ammonium nitrate', '2,4-dinitrophenylhydrazine (2,4-DNP)', "Fresh Tollens' reagent", 'Bromine water', 'Sodium nitrite, hydrochloric acid, 2-naphthol and ice'],
+    idea: "Each functional group reacts in its own way. Acids free carbon dioxide from hydrogencarbonate. Phenols colour ferric chloride. Both aldehydes and ketones give an orange solid with 2,4-DNP, but only aldehydes reduce Tollens' reagent. Aromatic primary amines give an azo dye.",
+    steps: ['Choose sample A and do the hydrogencarbonate test first.', 'Do the other tests one by one and write down what you see.', "If 2,4-DNP gives a solid, use Tollens' reagent to tell an aldehyde from a ketone.", 'Do the same for samples B and C.', 'Name the group in each sample.'],
+    care: ["Make Tollens' reagent fresh and wash it away after use. It can form an explosive solid on standing.", 'Bromine water and phenol burn the skin. Use gloves.', 'Keep the diazonium solution below 5 °C.', 'Warm Tollens\' reagent in a water bath, not over a flame.'],
+    kinds: ['Alcohol', 'Phenol', 'Aldehyde', 'Ketone', 'Carboxylic acid', 'Aromatic primary amine'], ask: 'Functional group in sample',
+    looks: { 'No change': {}, 'Brisk bubbles': { bubbles: true }, 'Violet solution': { liquid: '#6f3fa0' }, 'Red solution': { liquid: '#c0392b' }, 'Orange solid': { solid: '#ea8a2c' }, 'Silver mirror': { mirror: true }, 'Colour goes and a white solid forms': { liquid: clear, solid: '#ffffff' }, 'Orange-red dye': { solid: '#d9421c', liquid: '#ee9a7a' } },
+    tests: {
+      'Sodium hydrogencarbonate': { how: 'Add the sample to sodium hydrogencarbonate solution.', see: yes(['Carboxylic acid'], 'Brisk bubbles') },
+      'Ferric chloride': { how: 'Add two drops of neutral ferric chloride.', was: '#f3e3a2', see: yes(['Phenol'], 'Violet solution') },
+      'Ceric ammonium nitrate': { how: 'Add a few drops of ceric ammonium nitrate and shake.', was: '#f2c53d', see: yes(['Alcohol'], 'Red solution') },
+      '2,4-DNP': { how: 'Add 2,4-dinitrophenylhydrazine solution and shake.', was: '#f2d98a', see: yes(['Aldehyde', 'Ketone'], 'Orange solid') },
+      "Tollens' reagent": { how: "Add Tollens' reagent and warm in a water bath.", see: yes(['Aldehyde'], 'Silver mirror') },
+      'Bromine water': { how: 'Add bromine water drop by drop.', was: '#e8a04a', see: yes(['Phenol', 'Aromatic primary amine'], 'Colour goes and a white solid forms') },
+      'Azo dye test': { how: 'Cool in ice with HCl, add sodium nitrite, then alkaline 2-naphthol.', see: yes(['Aromatic primary amine'], 'Orange-red dye') },
+    },
+    rows: 12, unique: true,
+    why: 'One positive test is a hint and a second one makes it sure. Phenol and aniline both decolourise bromine water, but only phenol gives a violet colour with ferric chloride and only aniline gives the dye. On this page phenols with ceric ammonium nitrate, which give a brown or green solid, are shown as no change.',
+    trials: ['A', 'B', 'C'].flatMap(sample => ['Sodium hydrogencarbonate', 'Ferric chloride', '2,4-DNP', "Tollens' reagent", 'Azo dye test'].map(test => ({ set: { sample, test }, do: ['Do the test'], wait: 2 }))),
+    viva: [
+      ["What is in Tollens' reagent?", 'The complex ion [Ag(NH₃)₂]⁺ in ammonia solution. An aldehyde reduces it to silver.'],
+      ['Why does a ketone not reduce Tollens\' reagent?', 'It has no hydrogen on the C=O group, so it is not oxidised easily.'],
+      ['Phenol is an acid. Why does it not give bubbles with hydrogencarbonate?', 'It is a weaker acid than carbonic acid, so it cannot free carbon dioxide.'],
+    ],
+  }),
+  bottles({
+    id: 'c12b-8',
+    aim: 'Test foods for carbohydrates, fats and proteins.',
+    needs: ['Food samples A, B and C', 'Molisch reagent and concentrated sulphuric acid', 'Fehling solutions A and B', 'Iodine solution', 'Sodium hydroxide and copper sulphate', 'Ninhydrin', 'Filter paper'],
+    idea: 'All carbohydrates give a violet ring in the Molisch test. Reducing sugars turn hot Fehling solution into a red solid, and starch turns iodine blue. Proteins give violet with the biuret test. Fats leave a greasy spot on paper that lets light through.',
+    steps: ['Choose sample A and do the Molisch test.', 'If it is a carbohydrate, use iodine and Fehling solution to find which kind.', 'Do the biuret test for protein and the paper test for fat.', 'Repeat for samples B and C.', 'Name the food in each sample.'],
+    care: ['Pour concentrated sulphuric acid slowly down the side of the tube, so that it forms a layer below.', 'Mix Fehling A and B just before use.', 'Use very little copper sulphate in the biuret test. Its blue can hide the violet.'],
+    kinds: ['Glucose', 'Cane sugar', 'Starch', 'Protein', 'Fat or oil'], ask: 'Food in sample',
+    looks: { 'No change': {}, 'Violet ring': { ring: '#7a3fa5', lower: '#efe2bd' }, 'Red solid': { solid: '#b8371f', liquid: '#dbe6ee' }, 'Blue-black solution': { liquid: '#1f2748' }, 'Violet solution': { liquid: '#8a5cc0' }, 'Greasy spot that lets light through': { spot: true }, 'No spot after drying': {} },
+    tests: {
+      Molisch: { how: 'Add Molisch reagent, then sulphuric acid down the side of the tube.', see: yes(['Glucose', 'Cane sugar', 'Starch'], 'Violet ring') },
+      'Fehling solution': { how: 'Add Fehling A and B and heat in a water bath.', was: '#3f7fd0', see: yes(['Glucose'], 'Red solid') },
+      Iodine: { how: 'Add two drops of iodine solution to the cold sample.', was: '#e6b96a', see: yes(['Starch'], 'Blue-black solution') },
+      Biuret: { how: 'Add sodium hydroxide, then a drop of dilute copper sulphate.', was: '#cfe0f2', see: yes(['Protein'], 'Violet solution') },
+      'Filter paper': { how: 'Rub a little on filter paper, let it dry and hold it up to the light.', paper: true, see: yes(['Fat or oil'], 'Greasy spot that lets light through', 'No spot after drying') },
+    },
+    rows: 12, unique: true,
+    why: 'Glucose has a free aldehyde group, so it reduces Fehling solution. Cane sugar does not, until it is boiled with dilute acid and splits into glucose and fructose. The biuret test needs at least two peptide bonds, so single amino acids do not give it.',
+    trials: ['A', 'B', 'C'].flatMap(sample => ['Molisch', 'Fehling solution', 'Iodine', 'Biuret', 'Filter paper'].map(test => ({ set: { sample, test }, do: ['Do the test'], wait: 2 }))),
+    viva: [
+      ['What is the red solid in the Fehling test?', 'Copper(I) oxide, Cu₂O.'],
+      ['Why does iodine turn starch blue?', 'Iodine fits inside the coils of amylose, and this complex absorbs light.'],
+      ['Why does the blue colour go away when starch is heated?', 'The coils open up and let the iodine go. The colour returns on cooling.'],
+    ],
+  }),
+  titration({
+    ...manganate, id: 'c12b-9',
+    aim: 'Find the molarity of a potassium permanganate solution by titrating it against standard oxalic acid.',
+    needs: ['0.0500 M oxalic acid', 'Potassium permanganate of unknown strength', 'Dilute sulphuric acid', 'Burette with glass tap, 10 mL pipette with bulb', 'Conical flask and white tile', 'Burner and thermometer'],
+    idea: '2MnO₄⁻ + 5C₂O₄²⁻ + 16H⁺ → 2Mn²⁺ + 10CO₂ + 8H₂O. So M(KMnO₄) = (2/5) × 0.0500 × 10.0 / V. No indicator is needed, because the first drop too many stays pink. The reaction is slow when cold, so the flask is heated to about 60 °C.',
+    steps: ['Choose how to prepare the flask, then take a fresh flask with 10.0 mL of oxalic acid.', 'Read the burette at the start.', 'Run in permanganate, and slow down when the pink takes longer to go away.', 'Finish drop by drop until a faint pink stays.', 'Read the burette again. Repeat until three volumes agree within 0.1 mL.'],
+    care: ['Do not boil the flask. Oxalic acid breaks down above about 70 °C.', 'Use sulphuric acid. Permanganate oxidises hydrochloric acid to chlorine, and nitric acid is itself an oxidiser.', 'The solution is dark, so in a real burette read the top edge of the meniscus.', 'Oxalic acid is poisonous. Never pipette by mouth.'],
+    hidden: r => ({ M: r(0.009, 0.014, 0.0005) }), extra: [{ key: 'heat', label: 'Flask', options: ['Cold', 'Heated to 60 °C'], first: 'Cold' }, { key: 'acid', label: 'Acid added', options: ['Dilute hydrochloric acid', 'Dilute sulphuric acid'], first: 'Dilute hydrochloric acid' }], good: { heat: 'Heated to 60 °C', acid: 'Dilute sulphuric acid' },
+    info: s => ['Flask: 10.0 mL of 0.0500 M oxalic acid', 'Burette: potassium permanganate', `${s.heat}, with ${s.acid.toLowerCase()}`],
+    // Cold, the pink stays for a while before all the acid has reacted. Hydrochloric acid uses up some permanganate.
+    volume: s => (0.2 / s.M) * (s.heat === 'Cold' ? 0.8 : 1) * (s.acid === 'Dilute sulphuric acid' ? 1 : 1.07),
+    results: [agreeing, { ask: 'Molarity of the potassium permanganate', unit: 'M', from: rows => 0.2 / titre(rows), true: s => s.M, tol: 0.02 }, { ask: 'Strength of the potassium permanganate (molar mass 158)', unit: 'g/L', from: rows => (0.2 / titre(rows)) * 158, true: s => s.M * 158, tol: 0.02 }],
+    why: 'Each MnO₄⁻ takes 5 electrons and each oxalate gives 2, so they react in the ratio 2 : 5. In a cold flask the pink stays too early and the volume is too small. With hydrochloric acid some permanganate is wasted and the volume is too large.',
+    viva: [
+      ['Why does the reaction get faster after the first few drops?', 'Mn²⁺ ions that form in the reaction speed it up. This is autocatalysis.'],
+      ['Why is potassium permanganate not a primary standard?', 'It is hard to get pure, and light and dust slowly turn it into manganese dioxide.'],
+      ['What is the change in oxidation state of manganese?', 'From +7 to +2.'],
+    ],
+  }),
+  titration({
+    ...manganate, id: 'c12b-10',
+    aim: "Find the molarity of a potassium permanganate solution by titrating it against standard ferrous ammonium sulphate (Mohr's salt).",
+    needs: ["0.100 M Mohr's salt in dilute sulphuric acid", 'Potassium permanganate of unknown strength', 'Dilute sulphuric acid', 'Burette with glass tap, 10 mL pipette with bulb', 'Conical flask and white tile'],
+    idea: "MnO₄⁻ + 5Fe²⁺ + 8H⁺ → Mn²⁺ + 5Fe³⁺ + 4H₂O. So M(KMnO₄) = 0.100 × 10.0 / (5V). The reaction is fast at room temperature, and permanganate is its own indicator.",
+    steps: ["Choose how to prepare the flask, then take a fresh flask with 10.0 mL of Mohr's salt.", 'Read the burette at the start.', 'Run in permanganate, and slow down near the end.', 'Finish drop by drop until a faint pink stays.', 'Read the burette again. Repeat until three volumes agree within 0.1 mL.'],
+    care: ['Do not heat this flask. Air oxidises warm iron(II) to iron(III).', "Dissolve Mohr's salt in water with sulphuric acid, so that iron does not form a brown solid.", 'Permanganate stains skin and clothes brown.'],
+    hidden: r => ({ M: r(0.009, 0.014, 0.0005) }), extra: [{ key: 'heat', label: 'Flask', options: ['Heated to 60 °C', 'At room temperature'], first: 'Heated to 60 °C' }], good: { heat: 'At room temperature' },
+    info: s => ["Flask: 10.0 mL of 0.100 M Mohr's salt", 'Burette: potassium permanganate', `${s.heat}, with dilute sulphuric acid`],
+    volume: s => (0.2 / s.M) * (s.heat === 'At room temperature' ? 1 : 0.93),
+    results: [agreeing, { ask: 'Molarity of the potassium permanganate', unit: 'M', from: rows => 0.2 / titre(rows), true: s => s.M, tol: 0.02 }, { ask: 'Strength of the potassium permanganate (molar mass 158)', unit: 'g/L', from: rows => (0.2 / titre(rows)) * 158, true: s => s.M * 158, tol: 0.02 }],
+    why: 'One MnO₄⁻ takes one electron from each of five Fe²⁺ ions. If the flask is heated, air turns some iron(II) into iron(III) before you titrate, so less permanganate is needed and its strength seems too high.',
+    viva: [
+      ["Why is Mohr's salt used and not iron(II) sulphate?", 'Its crystals are not oxidised by air and do not lose water, so it can be weighed exactly. It is a primary standard.'],
+      ["What is the formula of Mohr's salt?", 'FeSO₄·(NH₄)₂SO₄·6H₂O, molar mass 392 g/mol.'],
+      ['Is an indicator needed?', 'No. One extra drop of permanganate makes the whole flask pink.'],
+    ],
+  }),
+  saltLab('c12b-11', true),
 ];

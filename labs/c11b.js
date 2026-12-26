@@ -8,8 +8,8 @@ const best = rows => { const v = rows.map(q => q.V).sort((a, b) => a - b); let i
 export const titre = rows => best(rows).reduce((a, b) => a + b, 0) / best(rows).length;
 export const agreeing = { ask: 'Do three of your titres agree within 0.1 mL?', pick: ['Yes', 'No, so I must do another'], answer: (s, rows) => { const v = best(rows); return v.length === 3 && v[2] - v[0] < 0.1 + 1e-6 ? 'Yes' : 'No, so I must do another'; } };
 
-// volume(s) is the true end point in mL. colours(s) gives the flask before (from), at (to) and well past (deep) the end point.
-export const titration = ({ hidden, extra = [], info, liquid = clear, volume, colours, good = {}, ...lab }) => {
+// sets are the settings of the careful runs, more are columns worked out from the volume. volume(s) is the true end point in mL. colours(s) gives the flask before (from), at (to) and well past (deep) the end point.
+export const titration = ({ hidden, extra = [], info, liquid = clear, volume, colours, good = {}, sets = [good, good, good], more = [], ...lab }) => {
   let page;
   const added = s => s.used - s.start, past = s => added(s) - volume(s) + 1e-9;
   const fresh = (s, r) => { s.start = s.used = r(0, 2, 0.1); s.flow = 'shut'; s.drip = 0; };
@@ -45,10 +45,10 @@ export const titration = ({ hidden, extra = [], info, liquid = clear, volume, co
       ...extra.map(c => ({ key: c.key, label: c.label, unit: c.unit, from: s => s[c.key] })),
       { key: 'V1', label: 'Burette at the start', unit: 'mL', read: s => tenth(s.start), tol: 0.1, when: s => (s.flow !== 'shut' ? 'Close the tap before you read the burette.' : past(s) >= 0 || 'The colour of the whole flask has not changed for good yet.') },
       { key: 'V2', label: 'Burette at the end', unit: 'mL', read: s => tenth(s.used), tol: 0.1 },
-      { key: 'V', label: 'Volume used', unit: 'mL', calc: q => +(q.V2 - q.V1).toFixed(2), dp: 1 },
+      { key: 'V', label: 'Volume used', unit: 'mL', calc: q => +(q.V2 - q.V1).toFixed(2), dp: 1 }, ...more,
     ],
-    rows: 3,
-    trials: [1, 2, 3].map(() => ({ set: good, get do() { return careful(); }, wait: 0.4 })),
+    rows: sets.length,
+    trials: sets.map(set => ({ set, get do() { return careful(); }, wait: 0.4 })),
     ...lab,
   };
 };

@@ -54,7 +54,7 @@ const strip = (k, x, y, w, value) => {
 const sonometer = (k, s) => {
   const X = q => 80 + 6 * q, p = X(10), q = X(s.Q), mid = (p + q) / 2, swing = 12 / (1 + ((s.Q - 10 - tuned(s)) / 0.6) ** 2);
   k.rect(-4, 340, 706, 114, { fill: '#e4ddd0', color: null }); k.poly([[0, 340], [702, 340], [702, 450]]);
-  k.rect(50, 250, 650, 90, { fill: k.C.wood }); k.scale(80, 250, 600, 0, 100, { step: 1, big: 10 }); k.text('cm', 690, 274, { align: 'center', size: 14 }); k.ellipse(375, 314, 50, 12, { fill: '#8a6b42' });
+  k.rect(50, 250, 650, 90, { fill: k.C.wood }); k.scale(80, 250, 600, 0, 100, { step: 1, big: 10 }); k.text('cm', 650, 274, { align: 'center', size: 14 }); k.ellipse(375, 314, 50, 12, { fill: '#8a6b42' });
   k.circle(722, 226, 11, { fill: k.C.metal }); k.line(700, 250, 722, 226, { w: 4 }); k.circle(62, 236, 6, { fill: k.C.lead }); k.line(62, 236, p, 215, { w: 1.5 }); k.line(q, 215, 722, 215, { w: 1.5 });
   for (const side of [-1, 1]) k.poly(Array.from({ length: 25 }, (_, i) => [p + (q - p) * i / 24, 215 + side * swing * Math.sin(Math.PI * i / 24)]), { w: 1.5 });
   for (const [x, name] of [[p, 'P'], [q, 'Q']]) { k.poly([[x, 215], [x - 9, 250], [x + 9, 250]], { close: true, fill: k.C.brass }); k.text(name, x, 196, { align: 'center', bold: true }); }
@@ -367,7 +367,7 @@ export default [
       k.beaker(85, 316, 96, 100, { level: 0.55 }); k.tube(85, 304, 130, { r: 18 }); if (!s.in) solid(85, 246);
       k.rect(178, 270, 150, 140, { fill: k.C.wood }); k.beaker(253, 402, 110, 110, { level: 0.35 + s.water / 500, liquid: k.C.water }); if (s.in) solid(230, 352);
       k.line(205, 230, 205, 385, { w: 3, color: k.C.copper }); k.line(205, 385, 240, 385, { w: 3, color: k.C.copper }); k.thermometer(278, 150, 240, mixture(s), 20, 60);
-      k.label('Steam', 30, 170, 72, 215); k.label('Stirrer', 180, 218, 204, 240); k.text('Heater', 85, 432, { align: 'center' }); k.text('Calorimeter in its box', 253, 432, { align: 'center' });
+      k.label('Steam', 58, 170, 72, 215); k.label('Stirrer', 180, 218, 204, 240); k.text('Heater', 85, 432, { align: 'center' }); k.text('Calorimeter in its box', 253, 432, { align: 'center' });
       k.text('Solid in steam', 440, 40, { align: 'center', bold: true }); k.eyepiece(440, 122, 64, s.T, { step: 0.5, big: 2, liquid: k.C.red });
       k.text('Water before', 580, 40, { align: 'center', bold: true }); k.eyepiece(580, 122, 64, s.cold, { step: 0.2, big: 1, liquid: k.C.red });
       k.text('Mixture', 720, 40, { align: 'center', bold: true });
@@ -490,7 +490,7 @@ export default [
       k.rect(130, y(s.l), 40, 400 - y(s.l), { fill: k.C.water, color: null }); k.line(130, 60, 130, 400, { w: 3 }); k.line(170, 60, 170, 400, { w: 3 }); k.line(130, 400, 170, 400, { w: 3 });
       k.scale(180, 60, 340, 100, 0, { vertical: true, step: 1, big: 10 }); k.text('cm', 203, 46, { align: 'center', size: 15 });
       k.beaker(300, can, 80, 75, { level: 0.67 }); k.label('Water can', 372, can - 12, 341, can - 20);
-      k.poly([[182, 24], [112, 24], [106, 31], [112, 38], [182, 38]], { w: 5, color: k.C.metal }); k.line(56, 31, 106, 31, { w: 5, color: k.C.metal }); k.text(`${s.fork} Hz`, 48, 31, { align: 'right', size: 15 });
+      k.poly([[182, 24], [112, 24], [106, 31], [112, 38], [182, 38]], { w: 5, color: k.C.metal }); k.line(56, 31, 106, 31, { w: 5, color: k.C.metal }); k.text(`${s.fork} Hz`, 8, 54, { size: 15 });
       if (near > 0.2) for (const r of [10, 18, 26]) k.arc(150, 62, r, 215, 325, { color: k.C.blue, w: 1 + 2 * near });
       s.bands.forEach((q, i) => { k.rect(125, y(q) - 3, 50, 6, { fill: k.C.red, color: null }); k.label(`Band ${i + 1}`, 72, y(q) - 16, 124, y(q)); });
       [500, 690].forEach((x, i) => { k.text(`Band ${i + 1}, close up`, x, 36, { align: 'center', bold: true }); if (s.bands[i] !== undefined) k.eyepiece(x, 132, 80, s.bands[i], { down: true }); else { k.circle(x, 132, 80, { fill: k.C.white, w: 4, color: k.C.soft }); k.text('No band yet', x, 132, { align: 'center', color: k.C.soft }); } });

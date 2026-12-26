@@ -62,6 +62,36 @@ const crystals = (s, water = s.water, slow = s.cool === 'Slowly, left still') =>
 const percent = (s, water) => (crystals(s, water, true) / salts[s.salt].crude) * 100;
 const again = s => { s.stage = 0; s.prog = 0; };
 
+// c11a-8 to c11a-11: pH. Colours of universal indicator for pH 0 to 14.
+const shades = ['#c4141c', '#d7191c', '#e5461f', '#ee7a22', '#f4a12c', '#f7c63a', '#dfd845', '#7cc142', '#3aa066', '#1f8f8a', '#1d78a4', '#2b5bb0', '#4049a6', '#553695', '#3f2070'];
+const dye = q => { const a = Math.max(0, Math.min(13.999, q)), i = Math.floor(a); return mix(shades[i], shades[i + 1], a - i); };
+const chart = (k, y) => shades.forEach((color, q) => { k.rect(24 + q * 50, y, 44, 34, { fill: color, w: 1 }); k.text(q, 46 + q * 50, y - 13, { align: 'center' }); });
+// pH meter: the glass electrode stands in the beaker at (x, 408). The display settles to one or two decimals like a real one.
+export const probe = (k, x, value, color, dp = 1) => {
+  k.bench(); k.beaker(x, 406, 150, 130, { level: 0.65, liquid: color }); k.poly([[x + 30, 270], [x + 30, 100], [560, 100]], { w: 3 });
+  k.rect(x + 22, 250, 16, 110, { fill: k.C.glass, r: 6 }); k.circle(x + 30, 364, 11, { fill: k.C.glass }); k.rect(560, 60, 200, 130, { fill: '#e7ebef', r: 8 }); k.digital(660, 118, value === null ? '- - -' : value.toFixed(dp), 'pH', { width: 150 }); k.text('pH meter', 660, 166, { align: 'center' });
+};
+const settle = { act: s => { s.on = true; s.t = 0; }, when: s => !s.on }, away = s => { s.on = false; s.t = 0; }, timer = (s, dt) => { if (s.on) s.t = Math.min(3, s.t + dt); };
+const steady = s => (s.on && s.t >= 2) || 'Take the reading only after it has settled.';
+// Weak acid of concentration c with its salt at concentration a, solved exactly: h² + (Ka + a) h − Ka c = 0.
+const weak = (Ka, c, a = 0) => { const b = Ka + a; return -Math.log10((-b + Math.sqrt(b * b + 4 * Ka * c)) / 2); };
+
+const juices = { 'Lemon juice': 2.3, 'Orange juice': 3.6, 'Tomato juice': 4.3, 'Hydrochloric acid, 0.1 M': 1, 'Hydrochloric acid, 0.001 M': 3, 'Sodium hydroxide, 0.01 M': 12, 'Sodium chloride': 7, 'Ammonium chloride': 5.1, 'Sodium carbonate': 11.4, 'Sodium acetate': 8.9 };
+const kindOf = q => (q < 6.5 ? 'Acidic' : q > 7.5 ? 'Basic' : 'Neutral');
+
+const acids = { 'Hydrochloric acid': null, 'Acetic acid': 1.8e-5, 'Methanoic acid': 1.8e-4 };
+const strengths = ['0.1 M', '0.01 M', '0.001 M'], acidPH = s => { const c = parseFloat(s.c), Ka = acids[s.acid]; return Ka ? weak(Ka, c) : -Math.log10(c); };
+
+// The state on the page, so the trials can add acid like a careful student.
+let basePage;
+// Volume at which the pH passes 7, between the two readings on either side of it.
+const steep = rows => { const v = [...rows].sort((a, b) => a.v - b.v), i = v.findIndex(r => r.q <= 7); return i < 1 ? NaN : v[i - 1].v + ((v[i - 1].q - 7) / (v[i - 1].q - v[i].q)) * (v[i].v - v[i - 1].v); };
+// 25.0 mL of sodium hydroxide of strength s.M, with 0.100 M hydrochloric acid from the burette.
+const mixPH = s => { const x = (25 * s.M - 0.1 * s.v) / (25 + s.v); return x > 1e-7 ? 14 + Math.log10(x) : x < -1e-7 ? -Math.log10(-x) : 7; };
+
+const pairs = { 'Acetic acid and sodium acetate': { Ka: 1.8e-5, acid: true, salt: 'sodium acetate' }, 'Ammonia and ammonium chloride': { Ka: 1.8e-5, acid: false, salt: 'ammonium chloride' } };
+const buffer = s => { const q = pairs[s.pair], v = weak(q.Ka, 0.1, s.grams * s.per); return q.acid ? v : 14 - v; };
+
 export default [
   {
     id: 'c11a-1',
@@ -504,6 +534,136 @@ export default [
       ['Why does slow cooling give better crystals?', 'The particles have time to join in a regular order, so the crystals are large and take in less impurity.'],
       ['What is the liquid left after crystals form called?', 'The mother liquor. It holds the soluble impurities and some of the solid.'],
       ['What is water of crystallisation?', 'A fixed number of water molecules held in the crystal, for example five in each unit of blue copper sulphate.'],
+    ],
+  },
+  {
+    id: 'c11a-8',
+    aim: 'Find the pH of fruit juices and of solutions of acids, bases and salts with universal indicator.',
+    needs: ['Universal indicator and its colour chart', 'Test tubes and dropper', 'Fresh juices of lemon, orange and tomato', 'Hydrochloric acid of two strengths, sodium hydroxide', 'Solutions of four salts'],
+    idea: 'pH = −log[H⁺]. An acid has a pH below 7 and a base above 7. A salt can be neutral, acidic or basic. It depends on whether its ions react with water, which is called hydrolysis.',
+    steps: ['Choose a sample and add two drops of universal indicator.', 'Wait for the colour and compare it with the chart.', 'Write the pH to the nearest half, and the nature of the sample.', 'Test at least eight samples, with all four salts among them.'],
+    care: ['Use the same amount of indicator each time.', 'Strain the juices first. Their own colour can hide the indicator.', 'Do not taste anything in the laboratory.'],
+    setup: () => ({ sample: 'Lemon juice', on: false, t: 0 }),
+    controls: [{ key: 'sample', label: 'Sample', options: Object.keys(juices) }, { label: 'Add two drops of indicator', ...settle }],
+    change: away, tick: timer,
+    draw: (k, s) => {
+      chart(k, 40); k.text('Colour chart of universal indicator', 400, 96, { align: 'center' }); k.bench();
+      const q = juices[s.sample], fill = mix('#e8eff2', dye(q), s.on ? Math.min(1, s.t / 2) : 0); k.tube(300, 404, 210, { r: 34, level: 0.6, liquid: fill });
+      k.text(s.sample, 300, 428, { align: 'center' }); k.circle(560, 270, 82, { fill, w: 4, color: k.C.soft }); k.text('Colour seen against white', 560, 372, { align: 'center' }); k.poly([[334, 300], [478, 270]], { color: k.C.soft, w: 1, dash: [5, 5] });
+    },
+    columns: [
+      { key: 'sample', label: 'Sample', from: s => s.sample },
+      { key: 'q', label: 'pH from the chart', read: s => near(juices[s.sample], 0.5), tol: 1, when: steady },
+      { key: 'kind', label: 'Nature', pick: ['Acidic', 'Neutral', 'Basic'], read: s => kindOf(juices[s.sample]) },
+    ],
+    unique: true, rows: 8,
+    results: [
+      { ask: 'Which salt solution is acidic?', pick: ['Sodium chloride', 'Ammonium chloride', 'Sodium carbonate', 'Sodium acetate'], answer: () => 'Ammonium chloride' },
+      { ask: 'Sodium carbonate solution is basic because', pick: ['It has OH in its formula', 'Carbonate ions take H⁺ from water', 'Sodium ions react with water'], answer: () => 'Carbonate ions take H⁺ from water' },
+    ],
+    why: 'Fruit juices hold weak acids such as citric acid. Salts of a strong acid and a strong base are neutral. A salt of a weak base, like ammonium chloride, is acidic, and a salt of a weak acid, like sodium acetate or sodium carbonate, is basic. The 0.1 M acid and the 0.001 M acid differ by 2 on the scale, which is 100 times in [H⁺].',
+    trials: Object.keys(juices).map(sample => ({ set: { sample }, do: ['Add two drops of indicator'], wait: 3 })),
+    viva: [
+      ['What is hydrolysis of a salt?', 'The reaction of its ions with water, which leaves extra H⁺ or OH⁻ ions.'],
+      ['What is in universal indicator?', 'A mixture of indicators that change colour at different pH values.'],
+      ['By how much does the pH change if an acid is diluted 10 times?', 'It rises by 1 for a strong acid, and by about 0.5 for a weak acid.'],
+    ],
+  },
+  {
+    id: 'c11a-9',
+    aim: 'Compare the pH of strong and weak acids of the same concentration, and find the ionisation constant of acetic acid.',
+    needs: ['Hydrochloric, acetic and methanoic acid, 0.1 M each', 'Measuring flasks and pipettes for dilution', 'pH meter with glass electrode', 'Beakers and distilled water'],
+    idea: 'A strong acid breaks up completely, so [H⁺] = c. A weak acid breaks up only a little: Ka = [H⁺]²/(c − [H⁺]). So at the same concentration a weak acid has a higher pH.',
+    steps: ['Choose an acid and its concentration.', 'Dip the electrode and wait until the reading is steady.', 'Read the pH meter. Repeat for all three acids at all three concentrations.', 'Work out [H⁺] and the percentage that is ionised.', 'Find Ka of acetic acid from its readings.'],
+    care: ['Rinse the electrode with distilled water and dry it with tissue between samples.', 'Set the meter first with buffers of pH 4 and 7.', 'Acids hurt skin and eyes. Methanoic acid gives painful burns.'],
+    setup: () => ({ acid: 'Hydrochloric acid', c: '0.1 M', on: false, t: 0 }),
+    controls: [{ key: 'acid', label: 'Acid', options: Object.keys(acids) }, { key: 'c', label: 'Concentration', options: strengths }, { label: 'Dip the electrode', ...settle }],
+    change: away, tick: timer,
+    draw: (k, s) => { probe(k, 250, s.on ? 7 + (acidPH(s) - 7) * Math.min(1, s.t / 2) : null, '#dcebf2', 2); k.text(`${s.c} ${s.acid.toLowerCase()}`, 250, 428, { align: 'center' }); k.label('Glass electrode', 160, 230, 270, 300); k.text('27 °C', 660, 220, { align: 'center' }); },
+    columns: [
+      { key: 'acid', label: 'Acid', from: s => s.acid }, { key: 'c', label: 'Concentration', from: s => s.c },
+      { key: 'q', label: 'pH', read: s => +acidPH(s).toFixed(2), tol: 0.02, when: steady },
+      { key: 'h', label: '[H⁺] in 10⁻³ M', calc: r => 1000 * 10 ** -r.q, dp: 2 },
+      { key: 'p', label: 'Ionised', unit: '%', calc: r => (100 * 10 ** -r.q) / parseFloat(r.c), dp: 1 },
+    ],
+    unique: true, rows: 9,
+    results: [
+      { ask: 'Ka of acetic acid, in 10⁻⁵ M', from: rows => mean(rows.filter(r => r.acid === 'Acetic acid').map(r => { const h = 10 ** -r.q; return (1e5 * h * h) / (parseFloat(r.c) - h); })), true: () => 1.8, tol: 0.06 },
+      { ask: 'When a weak acid is diluted, the percentage that is ionised', pick: ['Falls', 'Grows', 'Stays the same'], answer: () => 'Grows' },
+      { ask: 'Which acid is the strongest?', pick: Object.keys(acids), answer: () => 'Hydrochloric acid' },
+    ],
+    why: 'Hydrochloric acid gives pH 1, 2 and 3, as expected for complete ionisation. The two weak acids have higher pH, and methanoic acid is stronger than acetic acid. On dilution the percentage ionised grows, but Ka stays the same. This page uses concentrations in place of activities.',
+    trials: Object.keys(acids).flatMap(acid => strengths.map(c => ({ set: { acid, c }, do: ['Dip the electrode'], wait: 3 }))),
+    viva: [
+      ['Is a strong acid the same as a concentrated acid?', 'No. Strong means fully ionised. Concentrated means that there is a lot of acid in each litre.'],
+      ['Do equal volumes of 0.1 M HCl and 0.1 M acetic acid need the same amount of NaOH?', 'Yes. The base takes up all the acid, ionised or not.'],
+      ['Why is methanoic acid stronger than acetic acid?', 'The CH₃ group of acetic acid pushes electrons towards COO⁻ and makes that ion less stable.'],
+    ],
+  },
+  {
+    id: 'c11a-10',
+    aim: 'Follow the pH while a strong base is titrated with a strong acid, and find the end point from the curve.',
+    needs: ['Sodium hydroxide solution of unknown strength', '0.100 M hydrochloric acid', 'Burette, 25 mL pipette and beaker', 'pH meter with glass electrode', 'Magnetic stirrer'],
+    idea: 'H⁺ + OH⁻ → H₂O. The pH changes slowly at first. Near the equivalence point one drop changes the OH⁻ or H⁺ concentration many times over, so the pH falls suddenly through 7. The middle of this steep part marks the end point.',
+    steps: ['Start with 25.0 mL of the base and read the pH.', 'Add acid in steps of 5 mL, and read the pH each time.', 'When the pH begins to fall faster, add 1 mL or 0.2 mL at a time.', 'Go on for about 5 mL after the steep part.', 'Find the volume at the middle of the steep part and work out the strength of the base.'],
+    care: ['Do not let the stirrer hit the electrode. Its glass bulb is thin.', 'Take readings close together near the steep part.', 'Sodium hydroxide burns skin and eyes.'],
+    setup: r => (basePage = { M: r(0.085, 0.115, 0.005), v: 0 }),
+    controls: [...[5, 1, 0.2].map(q => ({ label: `Add ${q} mL of acid`, act: s => { s.v = +(s.v + q).toFixed(1); }, when: s => s.v + q <= 40 })), { label: 'Fresh 25.0 mL of base', act: s => { s.v = 0; } }],
+    draw: (k, s) => {
+      probe(k, 250, mixPH(s), '#e3eef3', 1); k.stand(70, 20, 410, 200, 34); k.burette(205, 12, 262, s.v, {}); k.text('0.100 M HCl', 246, 44); k.text('25.0 mL of NaOH', 250, 428, { align: 'center' });
+      k.text('Burette (mL)', 470, 226, { align: 'center' }); k.eyepiece(470, 316, 72, s.v, { step: 0.1, big: 1, down: true, liquid: k.C.water, min: 0 });
+    },
+    columns: [
+      { key: 'v', label: 'Acid added', unit: 'mL', read: s => near(s.v, 0.1), tol: 0.1 },
+      { key: 'q', label: 'pH', read: s => +mixPH(s).toFixed(1), tol: 0.1 },
+    ],
+    rows: 12, graph: { x: 'v', y: 'q', fit: 'smooth' },
+    results: [
+      { ask: 'Volume of acid at the end point', unit: 'mL', from: rows => steep(rows), true: s => 250 * s.M, tol: 0.02 },
+      { ask: 'Molarity of the sodium hydroxide', unit: 'M', from: rows => (0.1 * steep(rows)) / 25, true: s => s.M, tol: 0.02 },
+      { ask: 'Which indicator would also show this end point?', pick: ['Only phenolphthalein', 'Only methyl orange', 'Either of the two'], answer: () => 'Either of the two' },
+    ],
+    why: 'The pH falls slowly until almost all the base has gone, then drops from about 10 to 4 within half a millilitre. Phenolphthalein (8 to 10) and methyl orange (3.1 to 4.4) both change in this part, so both work for a strong acid and a strong base.',
+    get trials() {
+      const jobs = [{ do: ['Fresh 25.0 mL of base'] }, ...Array(3).fill({ do: ['Add 5 mL of acid'] })];
+      return [...jobs, ...Array.from({ length: 24 }, () => ({ get do() { const left = 250 * basePage.M - basePage.v; return [left > 1.6 || left < -1.2 ? 'Add 1 mL of acid' : 'Add 0.2 mL of acid']; } }))];
+    },
+    viva: [
+      ['What is the pH at the end point here?', '7, because sodium chloride does not react with water.'],
+      ['How would the curve differ for a weak acid with a strong base?', 'It would start at a higher pH, the steep part would be shorter, and the end point would be above 7.'],
+      ['Why does the pH change so fast near the end point?', 'Hardly any H⁺ or OH⁻ is left, so one drop changes its concentration many times over.'],
+    ],
+  },
+  {
+    id: 'c11a-11',
+    aim: 'Study how a common ion changes the pH of a weak acid and of a weak base.',
+    needs: ['0.10 M acetic acid and 0.10 M ammonia, 50 mL each', 'Solid sodium acetate and ammonium chloride', 'Balance and spatula', 'pH meter', 'Glass rod'],
+    idea: 'CH₃COOH ⇌ CH₃COO⁻ + H⁺. Sodium acetate adds more CH₃COO⁻, so the equilibrium moves to the left and [H⁺] falls. In the same way NH₄Cl adds NH₄⁺ to ammonia and lowers [OH⁻]. This is the common-ion effect.',
+    steps: ['Choose a pair and read the pH before any salt is added.', 'Add the salt gram by gram, stir and read the pH.', 'Take five readings, then do the same with the other pair.', 'Look at the direction and the size of each change.'],
+    care: ['Let each portion dissolve before you read.', 'Ammonia has a sharp smell and hurts the eyes. Keep the room aired.', 'The salts are weighed on dry paper. The change in volume is left out here.'],
+    setup: () => ({ pair: Object.keys(pairs)[0], grams: 0, per: 20 / 82, on: false, t: 0 }),
+    controls: [{ key: 'pair', label: 'Solution and salt', options: Object.keys(pairs) }, { key: 'grams', label: 'Salt added', min: 0, max: 5, step: 0.5, unit: 'g' }, { label: 'Stir and dip the electrode', ...settle }],
+    change: (s, key) => { away(s); if (key === 'pair') { s.grams = 0; s.per = 20 / (pairs[s.pair].acid ? 82 : 53.5); } }, tick: timer,
+    draw: (k, s) => {
+      const q = pairs[s.pair]; probe(k, 250, s.on ? 7 + (buffer(s) - 7) * Math.min(1, s.t / 2) : null, '#e3eef3', 2); k.text(q.acid ? '50 mL of 0.10 M acetic acid' : '50 mL of 0.10 M ammonia', 250, 428, { align: 'center' });
+      k.rect(500, 364, 160, 46, { fill: k.C.metal, r: 6 }); k.digital(580, 387, s.grams.toFixed(1), 'g'); if (s.grams) k.poly([[580 - 14 - s.grams * 5, 362], [580, 350 - s.grams * 6], [594 + s.grams * 5, 362]], { close: true, fill: k.C.white }); k.text(q.salt, 580, 300, { align: 'center' });
+    },
+    columns: [
+      { key: 'pair', label: 'Pair', from: s => s.pair }, { key: 'm', label: 'Salt added', unit: 'g', from: s => s.grams },
+      { key: 'q', label: 'pH', read: s => +buffer(s).toFixed(2), tol: 0.02, when: steady },
+    ],
+    unique: true, rows: 10,
+    results: [
+      { ask: 'When sodium acetate is added, the pH of acetic acid', pick: ['Rises', 'Falls', 'Stays the same'], answer: () => 'Rises' },
+      { ask: 'When ammonium chloride is added, the pH of ammonia', pick: ['Rises', 'Falls', 'Stays the same'], answer: () => 'Falls' },
+      { ask: 'By how many times does 2 g of sodium acetate reduce [H⁺] of the acetic acid?', from: rows => { const at = m => rows.find(r => r.pair.startsWith('Acetic') && r.m === m)?.q; return 10 ** (at(2) - at(0)); }, true: () => 10 ** (weak(1.8e-5, 0.1, 40 / 82) - weak(1.8e-5, 0.1)), tol: 0.06 },
+    ],
+    why: 'The salt gives the same ion as the weak acid or base, so ionisation is pushed back. Acetic acid becomes less acidic and ammonia less basic. The first gram has the greatest effect. Each mixture is now a buffer, which resists a change of pH. Group III of salt analysis uses this effect.',
+    trials: Object.keys(pairs).flatMap(pair => [0, 1, 2, 3, 5].map((grams, i) => ({ set: i ? { grams } : { pair, grams }, do: ['Stir and dip the electrode'], wait: 3 }))),
+    viva: [
+      ['Why is NH₄Cl added before NH₄OH in group III of salt analysis?', 'It lowers [OH⁻], so that only the least soluble hydroxides, of Fe³⁺, Al³⁺ and Cr³⁺, are precipitated.'],
+      ["Which principle explains the common-ion effect?", "Le Chatelier's principle: the equilibrium moves so as to use up the added ion."],
+      ['What is a buffer solution?', 'A mixture of a weak acid and its salt, or a weak base and its salt, whose pH changes very little when some acid or base is added.'],
     ],
   },
 ];

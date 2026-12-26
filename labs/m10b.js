@@ -145,8 +145,8 @@ export default [
       if (s.stage > 2) k.poly(now, { close: true, color: k.C.red, w: 3 });
       const [i, j] = SIDES[s.side], T = s.on === 'First figure' ? old : now;
       if (T === old || s.stage > 2) ruler(k, T[i], T[j], u, s.side === 'AB' ? -1 : 1);
-      const names = (list, tail, fill) => list.forEach(([x, y], q) => k.text('ABCD'[q] + tail, x + [-14, 12, -13, 13][q], y + [6, 15, 15, 16][q], { align: 'center', bold: true, color: fill }));
-      names(old, '', k.C.lead); if (s.stage > 2 && z !== 1) names(now.slice(0, 4).map((p, q) => (q ? p : [-900, 0])), "'", k.C.red);
+      const names = (list, tail, fill, from = 0) => list.forEach(([x, y], q) => q >= from && k.text('ABCD'[q] + tail, x + [-14, 12, -13, 13][q], y + [6, 15, 15, 16][q], { align: 'center', bold: true, color: fill }));
+      names(old, '', k.C.lead); if (s.stage > 2 && z !== 1) names(now, "'", k.C.red, 1);
       ['The first figure ABCD is given.|Choose m and n, then do the first step.', `Rays go from A through B, C and D.|Equal steps are marked on a slanting ray.`, `Green joins step ${s.n} to B.|Red is parallel to it, through step ${s.m}, and gives B'.`, "B'C' is parallel to BC and C'D' is parallel to CD.|The red figure is complete."][s.stage].split('|').forEach((t, q) => k.text(t, 330, 388 + q * 27));
     },
     columns: [
