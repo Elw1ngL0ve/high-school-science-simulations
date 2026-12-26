@@ -1,0 +1,9 @@
+{
+  "name": "practical-file",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Science and maths practicals for Class 9 to 12, JEE and olympiads, done in the browser.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": { "start": "node server.mjs", "check": "node check.mjs" }
+}
