@@ -1,4 +1,5 @@
 import { fit } from '../src/engine.js';
+import { block } from './m9a.js';
 
 const each = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 const sum = list => list.reduce((t, v) => t + v, 0);
@@ -85,6 +86,11 @@ const zeroOf = (rows, key) => { const line = fit(rows.map(q => [q.x, q[key]])); 
 // m11a-13
 const holds = (q, [x, y]) => (q.sign === '≤' ? q.a * x + q.b * y <= q.c : q.a * x + q.b * y >= q.c);
 const ineq = q => `${q.a === 1 ? '' : q.a}x ${q.b < 0 ? '−' : '+'} ${Math.abs(q.b) === 1 ? '' : Math.abs(q.b)}y ${q.sign} ${q.c}`;
+
+// m11a-14: every way to choose r of the first n letters.
+const combos = (n, r, from = 0) => (r ? each(n - from, i => from + i).flatMap(i => combos(n, r - 1, i + 1).map(q => ['ABCDEF'[i], ...q])) : [[]]);
+const factorial = n => (n > 1 ? n * factorial(n - 1) : 1), choose = (n, r) => factorial(n) / factorial(r) / factorial(n - r);
+const average = list => sum(list) / list.length;
 
 export default [
   {
@@ -685,5 +691,97 @@ export default [
       ['How do you draw the line for x + y < 4?', 'Dashed, to show that the points on it are not solutions.'],
       ['What is the solution of two inequalities together?', 'The region that is shaded for both, where the half-planes overlap.'],
     ],
+  },
+  {
+    id: 'm11a-14',
+    aim: 'Find the number of ways to choose three cards from five, and compare choosing with arranging.',
+    needs: ['Six cards with the letters A to F', 'Paper and pencil'],
+    idea: 'When you choose cards, their order does not matter: ABC and CAB are the same choice. When you arrange them, the order matters. Each choice of r cards can be arranged in r! ways, so ⁿPᵣ = ⁿCᵣ × r!.',
+    steps: ['Set the number of cards to 5 and choose 3 of them.', 'Write the choices one after the other, in the order of the alphabet, until there are no more.', 'Count them.', 'Repeat with other numbers.', 'Multiply by r! to get the number of arrangements.'],
+    care: ['Write each choice in alphabetical order. Then you cannot write the same one twice.', 'Change the last letter first, then the one before it.'],
+    setup: () => ({ n: 5, c: 3, k: 0 }), controls: [{ key: 'n', label: 'Cards on the table', min: 4, max: 6, step: 1 }, { key: 'c', label: 'Cards to choose', min: 1, max: 4, step: 1 }, { label: 'Write the next choice', act: s => { s.k++; }, when: s => s.k < choose(s.n, s.c) }],
+    change: s => { s.k = 0; },
+    draw: (k, s) => {
+      const list = combos(s.n, s.c), now = list[s.k - 1] ?? []; each(s.n, i => { const x = 70 + i * 74, L = 'ABCDEF'[i], on = now.includes(L); k.rect(x - 28, on ? 34 : 50, 56, 78, { fill: on ? k.C.yellow : k.C.white, r: 6 }); k.text(L, x, on ? 73 : 89, { align: 'center', size: 30, bold: true }); });
+      k.text('Your list', 60, 170, { bold: true }); list.slice(0, s.k).forEach((q, i) => k.text(q.join(' '), 60 + Math.floor(i / 5) * 150, 206 + (i % 5) * 40, { size: 20, color: i === s.k - 1 ? k.C.red : k.C.ink })); if (!s.k) k.text('Write the first choice.', 60, 206, { color: k.C.soft }); if (s.k === list.length) k.text('No more choices', 560, 89, { color: k.C.green, bold: true });
+    },
+    columns: [{ key: 'n', label: 'n', from: s => s.n }, { key: 'c', label: 'r', from: s => s.c }, { key: 'C', label: 'Number of choices', read: s => choose(s.n, s.c), tol: 0.1, when: s => s.k === choose(s.n, s.c) || 'Your list is not complete yet.' }, { key: 'f', label: 'r!', calc: q => factorial(q.c), dp: 0 }, { key: 'P', label: 'Choices × r!', calc: q => q.C * factorial(q.c), dp: 0 }],
+    unique: true, rows: 4,
+    results: [
+      { ask: 'Ways to choose three cards from five', from: rows => rows.find(q => q.n === 5 && q.c === 3)?.C, true: () => 10, tol: 0.001 },
+      { ask: 'Ways to arrange three of five cards in a row', from: rows => rows.find(q => q.n === 5 && q.c === 3)?.P, true: () => 60, tol: 0.001 },
+      { ask: 'Choosing 3 of 5 cards gives as many ways as choosing', pick: ['1 of 5', '2 of 5', '4 of 5'], answer: () => '2 of 5' },
+    ],
+    why: 'ⁿCᵣ = n!/(r!(n − r)!). For five cards and three to choose this is 120/(6 × 2) = 10. When you choose three cards you also choose the two that stay on the table, so ⁵C₃ = ⁵C₂.',
+    trials: [[5, 3], [5, 2], [4, 2], [6, 3], [6, 1]].map(([n, c]) => ({ set: { n, c }, do: Array(choose(n, c)).fill('Write the next choice') })),
+    viva: [['Is choosing a team a permutation or a combination?', 'A combination, because the order of the players does not matter.'], ['What is ⁿC₀?', '1. There is one way to choose nothing.'], ['How many straight lines join 7 points, if no three lie on one line?', '⁷C₂ = 21.']],
+  },
+  {
+    id: 'm11a-15',
+    aim: "Build Pascal's triangle and use it to write the expansion of (x + y)ⁿ.",
+    needs: ['Matchsticks or paper with a triangular pattern', 'Pencil'],
+    idea: 'Each row starts and ends with 1. Every other number is the sum of the two numbers just above it. Row n holds the coefficients of (x + y)ⁿ, starting with n = 0 at the top.',
+    steps: ['Choose the row n. All rows above it are already filled.', 'Choose a place r in that row, counted from 0.', 'Add the two numbers above it and write the coefficient.', 'Fill all six places of row 5.', 'Write the expansion of (x + y)⁵.'],
+    care: ['The first place in a row is r = 0, not r = 1.', 'The powers of x and y in each term add up to n.'],
+    setup: () => ({ n: 4, c: 1 }), controls: [{ key: 'n', label: 'Row n', min: 1, max: 7, step: 1 }, { key: 'c', label: 'Place r', min: 0, max: 7, step: 1 }],
+    draw: (k, s) => {
+      const spot = (n, c) => [290 + (c - n / 2) * 70, 50 + n * 50]; each(s.n + 1, n => each(n + 1, c => { const [x, y] = spot(n, c), last = n === s.n, me = last && c === s.c, up = n === s.n - 1 && (c === s.c || c === s.c - 1) && s.c <= s.n; k.circle(x, y, 21, { fill: me ? k.C.yellow : up ? '#cfe6d2' : k.C.white, w: me ? 3 : 1.5 }); k.text(last ? (me ? '?' : '') : choose(n, c), x, y, { align: 'center', bold: true }); }));
+      each(s.n + 1, n => k.text(`n = ${n}`, 24, 50 + n * 50, { size: 15, color: k.C.soft })); k.text(`Expansion of (x + y)${sup(s.n)}`, 570, 80, { bold: true }); if (s.c <= s.n) { k.text(`Term for r = ${s.c}:`, 570, 116); k.text(`? × x${sup(s.n - s.c)} y${sup(s.c)}`, 570, 150, { size: 22, color: k.C.ink }); } else k.text('This row is shorter.', 570, 116, { color: k.C.red });
+    },
+    columns: [{ key: 'n', label: 'n', from: s => s.n }, { key: 'c', label: 'r', from: s => s.c }, { key: 'C', label: 'Coefficient', read: s => choose(s.n, s.c), tol: 0.1, when: s => s.c <= s.n || 'Row n ends at the place r = n.' }],
+    unique: true, rows: 7,
+    results: [
+      { ask: 'Sum of all coefficients in row 5', from: rows => sum(rows.filter(q => q.n === 5).map(q => q.C)), true: () => 32, tol: 0.001 },
+      { ask: 'Coefficient of x²y³ in (x + 2y)⁵', from: rows => 8 * rows.find(q => q.n === 5 && q.c === 3)?.C, true: () => 80, tol: 0.001 },
+      { ask: 'The number in row n at place r is', pick: ['ⁿPᵣ', 'ⁿCᵣ', 'n × r'], answer: () => 'ⁿCᵣ' },
+    ],
+    why: 'To get the term xⁿ⁻ʳyʳ you choose y from r of the n brackets, which is possible in ⁿCᵣ ways. The rule of adding two neighbours is ⁿ⁻¹Cᵣ₋₁ + ⁿ⁻¹Cᵣ = ⁿCᵣ. With x = y = 1 the coefficients add up to 2ⁿ.',
+    trials: [...each(6, c => [5, c]), [6, 2], [7, 3]].map(([n, c]) => ({ set: { n, c } })),
+    viva: [['What is the middle term of (x + y)⁶?', '20x³y³.'], ['What do the coefficients of (x − y)⁵ look like?', 'The same numbers with signs that change in turn: 1, −5, 10, −10, 5, −1.'], ['How can you find 11³ from the triangle?', 'Row 3 is 1, 3, 3, 1, and 11³ = 1331.']],
+  },
+  {
+    id: 'm11a-16',
+    aim: 'Show that 1² + 2² + … + n² = n(n + 1)(2n + 1)/6 with unit cubes.',
+    needs: ['Wooden or plastic cubes of 1 cm', 'Ruler', 'Glue'],
+    idea: 'Build a stepped tower: a layer of n × n cubes, on it (n − 1) × (n − 1) cubes, and so on up to one cube. It holds 1² + 2² + … + n² cubes. Six such towers fit together to make one cuboid.',
+    steps: ['Choose n.', 'Count the cubes in one tower, layer by layer.', 'Read the three edges of the cuboid that six towers make.', 'Repeat for five values of n.', 'Compare one sixth of the cuboid with the number of cubes.'],
+    care: ['Do not forget the cubes that are hidden inside the tower.', 'Six towers fill the cuboid without gaps.'],
+    setup: () => ({ n: 3 }), controls: [{ key: 'n', label: 'n', min: 1, max: 5, step: 1 }],
+    draw: (k, s) => {
+      const n = s.n, P = k.space(190, 330, 34, 30, 22); for (let i = n; i >= 1; i--) block(k, P, { at: [-n / 2, -n / 2, n - i], size: [i, i, 1], fill: i % 2 ? '#b9dcee' : '#f7dc8a' }); k.text(`One tower with n = ${n}`, 190, 420, { align: 'center' });
+      const big = Math.min(24, 260 / (2 * n + 1)), Q = k.space(580, 330, big, 30, 22); block(k, Q, { at: [-(2 * n + 1) / 2, -(n + 1) / 2, 0], size: [2 * n + 1, n + 1, n], fill: '#c5e3c4' }); k.text('Cuboid made of six towers', 580, 420, { align: 'center' });
+    },
+    columns: [{ key: 'n', label: 'n', from: s => s.n }, { key: 'S', label: 'Cubes in one tower', read: s => sum(each(s.n, i => (i + 1) ** 2)), tol: 0.1 }, { key: 'l', label: 'Length', unit: 'cm', read: s => 2 * s.n + 1, tol: 0.1 }, { key: 'b', label: 'Breadth', unit: 'cm', read: s => s.n + 1, tol: 0.1 }, { key: 'h', label: 'Height', unit: 'cm', read: s => s.n, tol: 0.1 }, { key: 'V', label: 'l × b × h ÷ 6', calc: q => (q.l * q.b * q.h) / 6, dp: 1 }],
+    unique: true, rows: 5,
+    results: [
+      { ask: 'Cubes in one tower ÷ (l × b × h ÷ 6), mean of your table', from: rows => average(rows.map(q => q.S / q.V)), true: () => 1, tol: 0.001 },
+      { ask: '1² + 2² + … + 10²', from: rows => 385 * average(rows.map(q => q.S / q.V)), true: () => 385, tol: 0.001 },
+    ],
+    why: 'The cuboid has the edges n, n + 1 and 2n + 1, so it holds n(n + 1)(2n + 1) cubes, and one tower is a sixth of it. A picture for five values is not yet a proof. The proof for all n uses mathematical induction.',
+    trials: [1, 2, 3, 4, 5].map(n => ({ set: { n } })),
+    viva: [['What is the sum of the squares from 6² to 10²?', '385 − 55 = 330.'], ['Which method proves the formula for every n?', 'Mathematical induction.'], ['Why is n(n + 1)(2n + 1) always divisible by 6?', 'The number of cubes in a tower is a whole number, and six towers make the product.']],
+  },
+  {
+    id: 'm11a-17',
+    aim: 'Find the sum of the squares of the first n natural numbers with number triangles.',
+    needs: ['Triangular paper or counters', 'Coloured pencils'],
+    idea: 'Write 1 once, 2 twice, 3 three times and so on in a triangle. All its numbers together give 1² + 2² + 3² + …. Now turn the triangle twice, by a third of a turn each time, and add the three numbers at the same place.',
+    steps: ['Choose n and look at the three triangles.', 'Choose a place, and add the three numbers in the yellow circles.', 'Try several places. What do you notice?', 'Count the places in one triangle.', 'Repeat for four values of n.'],
+    care: ['All three triangles hold the same numbers. Only their position changes.', 'Look at the same place in each triangle.'],
+    setup: () => ({ n: 4, at: 1 }), controls: [{ key: 'n', label: 'n', min: 2, max: 6, step: 1 }, { key: 'at', label: 'Place', min: 1, max: 3, step: 1 }],
+    draw: (k, s) => {
+      const n = s.n, g = Math.min(44, 230 / n), pick = { 1: [0, 0], 2: [n - 1, 0], 3: [n - 1, n - 1] }[s.at], [pi, pj] = s.at === 1 ? [Math.floor(n / 2), Math.floor(n / 4)] : pick;
+      [(i, j) => i + 1, (i, j) => n - j, (i, j) => n - i + j].forEach((f, t) => { const x0 = 140 + t * 260; k.text(['Triangle', 'Turned once', 'Turned twice'][t], x0, 50, { align: 'center', bold: true }); each(n, i => each(i + 1, j => { const x = x0 + (j - i / 2) * g, y = 100 + i * g, on = i === pi && j === pj; k.circle(x, y, g * 0.42, { fill: on ? k.C.yellow : ['#dcebf2', '#e6f1e2', '#f8e3ea'][t], w: on ? 3 : 1 }); k.text(f(i, j), x, y, { align: 'center', bold: true, size: 16 }); })); });
+      k.text(`n = ${n}. The numbers of the first triangle add up to 1² + 2² + … + ${n}².`, 400, 400, { align: 'center', size: 16 });
+    },
+    columns: [{ key: 'n', label: 'n', from: s => s.n }, { key: 'at', label: 'Place', from: s => s.at }, { key: 't', label: 'Sum of the three numbers', read: s => 2 * s.n + 1, tol: 0.1 }, { key: 'm', label: 'Places in one triangle', read: s => (s.n * (s.n + 1)) / 2, tol: 0.1 }, { key: 'S', label: 'Sum × places ÷ 3', calc: q => (q.t * q.m) / 3, dp: 1 }],
+    unique: true, rows: 5,
+    results: [
+      { ask: 'The sum at one place is always', pick: ['n + 1', '2n + 1', '3n'], answer: () => '2n + 1' },
+      { ask: '1² + 2² + … + 20²', from: rows => 2870 * average(rows.map(q => q.S / sum(each(q.n, i => (i + 1) ** 2)))), true: () => 2870, tol: 0.001 },
+    ],
+    why: 'Three triangles hold three times the sum of the squares. There are n(n + 1)/2 places, and each has the sum 2n + 1. So 3S = (2n + 1) × n(n + 1)/2, which gives S = n(n + 1)(2n + 1)/6.',
+    trials: [[4, 1], [4, 2], [4, 3], [3, 1], [5, 2], [6, 3]].map(([n, at]) => ({ set: { n, at } })),
+    viva: [['Why is the sum of three numbers the same everywhere?', 'When you go one step in any direction, one of the numbers grows by 1, another falls by 1 and the third stays the same.'], ['What is 1 + 2 + … + n?', 'n(n + 1)/2, the number of places.'], ['Is S for n = 4 equal to 30?', 'Yes: 1 + 4 + 9 + 16 = 30.']],
   },
 ];
