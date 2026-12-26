@@ -39,7 +39,7 @@ export const titration = ({ hidden, extra = [], info, liquid = clear, volume, co
       k.text('Now', 680, 36, { align: 'center' }); k.eyepiece(680, 144, 90, s.used, { down: true, liquid, min: 0 });
       info(s).forEach((line, i) => k.text(line, 340, 278 + i * 27, { size: 16 }));
       k.text({ shut: 'Tap closed', fast: 'Fast flow', drops: 'Drop by drop' }[s.flow], 340, 278 + info(s).length * 27, { size: 16, color: k.C.ink });
-      k.label('Burette', 90, 160, 180, 160); k.label('White tile', 330, 424, 246, 408, { size: 15 });
+      k.label('Burette', 262, 290, 199, 254); k.label('White tile', 330, 424, 246, 408, { size: 15 });
     },
     columns: [
       ...extra.map(c => ({ key: c.key, label: c.label, unit: c.unit, from: s => s[c.key] })),

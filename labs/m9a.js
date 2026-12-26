@@ -1,19 +1,19 @@
 const { PI, cos, sin, sqrt, hypot, atan2 } = Math;
 const mean = list => list.reduce((t, v) => t + v, 0) / list.length;
-const page = (p, a, d) => [p[0] + d * cos((a * PI) / 180), p[1] + d * sin((a * PI) / 180)];
-const toward = (p, q) => (atan2(q[1] - p[1], q[0] - p[0]) * 180) / PI;
+export const page = (p, a, d) => [p[0] + d * cos((a * PI) / 180), p[1] + d * sin((a * PI) / 180)];
+export const toward = (p, q) => (atan2(q[1] - p[1], q[0] - p[0]) * 180) / PI;
 const bend = (a, p, b) => ((toward(p, b) - toward(p, a) + 540) % 360) - 180;
-const angle = (a, p, b) => Math.abs(bend(a, p, b));
+export const angle = (a, p, b) => Math.abs(bend(a, p, b));
 
 // Ruler in mm with its zero at p, lying along page angle a. side 1 or -1 is the side its body lies on. px = screen size of 1 cm.
-const ruler = (k, p, a, px, cm, side = 1) => {
+export const ruler = (k, p, a, px, cm, side = 1) => {
   const P = (d, h) => page(page(p, a, d), a + 90 * side, h), flip = cos((a * PI) / 180) < -0.01 ? 180 : 0;
   k.poly([P(-8, 0), P(cm * px + 8, 0), P(cm * px + 8, 34), P(-8, 34)], { close: true, fill: '#f5e7c8', alpha: 0.88, w: 1 });
   for (let i = 0; i <= cm * 10; i++) k.poly([P((i * px) / 10, 0), P((i * px) / 10, i % 10 ? (i % 5 ? 6 : 10) : 14)], { w: 1 });
   for (let i = 0; i <= cm; i++) k.text(i, ...P(i * px, 24), { size: 14, align: 'center', angle: a + flip });
 };
 // Protractor centred on p with its zero line along pa, and a magnifying glass where pb crosses the scale.
-const protractor = (k, a, p, b, glass, r = 118) => {
+export const protractor = (k, a, p, b, glass, r = 118) => {
   const from = toward(p, a), turn = bend(a, p, b), way = turn < 0 ? -1 : 1, on = q => from + way * q;
   const scale = (every, size, w) => {
     const rim = []; for (let q = 0; q <= 180; q += 3) rim.push(page(p, on(q), r));
@@ -37,7 +37,7 @@ const TINT = { a: '#b9dcee', ab: '#f7dc8a', b: '#f0b7cd', c: '#c5e3c4', bc: '#d9
 const rays = n => { const list = [[1, 0]]; for (let i = 1; i < n; i++) { const [x, y] = list.at(-1), d = hypot(x, y); list.push([x - y / d, y + x / d]); } return list; };
 
 // Solid blocks { at: [x, y, z], size: [l, m, n], fill } ruled in unit cubes. We see the top, the front (small y) and the left side (small x).
-const block = (k, P, { at: [x, y, z], size: [l, m, n], fill }) => {
+export const block = (k, P, { at: [x, y, z], size: [l, m, n], fill }) => {
   const face = (o, i, j, dark) => {
     const S = [l, m, n], Q = (u, v) => { const q = [...o]; q[i] += u; q[j] += v; return P(q); }, rim = [Q(0, 0), Q(S[i], 0), Q(S[i], S[j]), Q(0, S[j])];
     k.poly(rim, { close: true, fill, color: null }); if (dark) k.poly(rim, { close: true, fill: k.C.black, alpha: dark, color: null });
@@ -58,7 +58,7 @@ const yellow = ({ a, b, t2 }) => ({ 'Way 1': [a - b, b, a], 'Way 2': [a, a - b, 
 const pink = ({ a, b, t3 }) => (t3 === 'Way 1' ? [b, a - b, b] : [b, b, a - b]);
 
 // Marks the angle a-p-b with a small arc, or a small square for a right angle.
-const mark = (k, a, p, b, r = 26, o = {}) => {
+export const mark = (k, a, p, b, r = 26, o = {}) => {
   const from = toward(p, a), t = bend(a, p, b), square = Math.abs(Math.abs(t) - 90) < 0.01, c = page(p, from, 13), e = page(p, from + t, 13);
   k.poly(square ? [c, [c[0] + e[0] - p[0], c[1] + e[1] - p[1]], e] : Array.from({ length: 13 }, (_, i) => page(p, from + (t * i) / 12, r)), { color: k.C.red, w: 2.5, ...o });
 };
@@ -95,6 +95,29 @@ const corners = (s, other) => {
 const partOf = (s, other) => { const T = corners(s, other), [p, q] = TESTS[s.test].line; return +hypot(T[p][0] - T[q][0], T[p][1] - T[q][1]).toFixed(1); };
 // m9a-13: the ends of the two lines. C moves on the top edge, AB has this student's own tilt.
 const cross = s => { const O = [305, 232], C = [120 + s.c * 36, 44], back = toward(C, O); return { O, C, A: page(O, 180 + s.tilt, 225), B: page(O, s.tilt, 225), D: page(O, back, 178 / sin((back * PI) / 180)) }; };
+
+// Figures measured with a protractor, also used by m9b and m10b. figure(s) gives the points by name, arms says which three points make each angle.
+export const angleLab = ({ figure, arms, moves, begin, scene, calc = [], from = [], say = [], glass = [690, 340], extra = [], ...lab }) => {
+  const names = Object.keys(arms), size = (s, n) => { const P = figure(s); return angle(...arms[n].map(q => P[q])); };
+  return {
+    setup: r => ({ ...begin(r), at: names[0] }),
+    controls: [...moves, { key: 'at', label: 'Protractor on angle', options: names }, ...extra],
+    draw: (k, s) => {
+      const P = figure(s), all = Object.values(P), c = [mean(all.map(p => p[0])), mean(all.map(p => p[1]))];
+      scene(k, s, P); protractor(k, ...arms[s.at].map(q => P[q]), glass);
+      for (const [n, p] of Object.entries(P)) { const d = hypot(p[0] - c[0], p[1] - c[1]) || 1, o = n === 'O' ? [0, 16] : [((p[0] - c[0]) / d) * 19, ((p[1] - c[1]) / d) * 17]; k.circle(...p, 4, { fill: k.C.ink, color: null }); k.text(n, p[0] + o[0], p[1] + o[1], { align: 'center', bold: true, color: k.C.ink }); }
+      say.forEach((t, i) => k.text(t, 575, 30 + i * 24, { size: 15 }));
+    },
+    columns: [...from, ...names.map(n => ({ key: n, label: `Angle ${n}`, unit: '°', read: s => Math.round(size(s, n)), tol: 1 })), ...calc],
+    ...lab,
+  };
+};
+// A slice of a circle, for corners cut from a figure.
+const slice = (k, p, from, turn, r, fill) => k.poly([p, ...Array.from({ length: 21 }, (_, i) => page(p, from + (turn * i) / 20, r))], { close: true, fill });
+// The corners of a figure laid side by side round the point p.
+const together = (k, p, from, turns, fills) => turns.reduce((a, t, i) => { slice(k, p, a, t, 62, fills[i]); return a + t; }, from);
+const tear = { extra: [{ label: 'Tear off the corners and join them', act: s => { s.torn = true; }, when: s => !s.torn }], change: (s, key) => { if (key !== 'at') s.torn = false; } };
+const apex = [{ key: 'x', label: 'Move A sideways', min: 0, max: 10, step: 1 }, { key: 'y', label: 'Move A up', min: 4, max: 8, step: 1 }];
 
 export default [
   {
@@ -738,4 +761,83 @@ export default [
       ['Are two triangles of equal area always congruent?', 'No. For example, sides about the right angle of 2 and 6 or of 3 and 4 both give an area of 6.'],
     ],
   },
+  angleLab({
+    id: 'm9a-15',
+    aim: 'Show that the three angles of a triangle add up to 180°.',
+    needs: ['Card triangles of different shapes', 'Protractor', 'Coloured pencils and scissors', 'Glue and paper'],
+    idea: 'If the three corners of a triangle are torn off and placed side by side at one point, they fill a straight angle, which is 180°. You can also measure the three angles and add them.',
+    steps: ['Move A to make a triangle.', 'Put the protractor on each angle and read it.', 'Tear off the corners and join them at one point.', 'Write the three angles in your table.', 'Repeat for at least four different triangles, one of them with an obtuse angle.'],
+    care: ['Put the centre of the protractor exactly on the corner, and its zero line along one side.', 'Read the scale that starts at zero on that side.', 'Your sum may be 179° or 181°, because each reading is rounded.'],
+    begin: () => ({ x: 3, y: 7, torn: false }), moves: apex, ...tear,
+    figure: s => ({ A: [130 + s.x * 40, 345 - s.y * 30], B: [150, 345], C: [510, 345] }), arms: { A: ['B', 'A', 'C'], B: ['A', 'B', 'C'], C: ['A', 'C', 'B'] },
+    scene: (k, s, { A, B, C }) => {
+      k.poly([A, B, C], { close: true, fill: '#f3f6f8', w: 2.5 }); slice(k, A, toward(A, C), bend(C, A, B), 30, TINT.a); slice(k, B, toward(B, A), bend(A, B, C), 30, TINT.ab); slice(k, C, toward(C, B), bend(B, C, A), 30, TINT.b);
+      if (s.torn) { k.line(595, 190, 785, 190, { color: k.C.red, dash: [6, 5] }); together(k, [690, 190], 180, [angle(A, B, C), angle(B, A, C), angle(A, C, B)], [TINT.ab, TINT.a, TINT.b]); k.text('The corners, joined', 690, 212, { align: 'center', size: 15 }); }
+    },
+    say: ['Each corner has its own', 'colour in the triangle.'], calc: [{ key: 'sum', label: 'A + B + C', unit: '°', calc: q => q.A + q.B + q.C, dp: 0 }], rows: 4,
+    results: [
+      { ask: 'The mean of your sums is close to', unit: '°', from: rows => mean(rows.map(q => q.sum)), true: () => 180, tol: 0.01 },
+      { ask: 'Use this rule: two angles of a triangle are 47° and 68°. The third one is', unit: '°', from: rows => Math.round(mean(rows.map(q => q.sum)) / 10) * 10 - 115, true: () => 65, tol: 0.005 },
+    ],
+    why: 'The joined corners always make a straight line, whatever the shape. To prove it, draw a line through A parallel to BC. The alternate angles at A equal the angles B and C, and the three together make a straight angle.',
+    trials: [[3, 7], [0, 5], [8, 8], [5, 4], [10, 6]].map(([x, y]) => ({ set: { x, y }, do: ['Tear off the corners and join them'] })),
+    viva: [
+      ['Can a triangle have two obtuse angles?', 'No. Two of them would already add up to more than 180°.'],
+      ['What are the angles of an equilateral triangle?', '60° each.'],
+      ['Is measuring many triangles a proof?', 'No. It shows the pattern, but a proof must cover every triangle.'],
+    ],
+  }),
+  angleLab({
+    id: 'm9a-16',
+    aim: 'Show that an exterior angle of a triangle is equal to the sum of the two interior opposite angles.',
+    needs: ['Card triangle on a sheet of paper', 'Ruler to make one side longer', 'Protractor', 'Scissors and coloured pencils'],
+    idea: 'When the side BC is made longer to D, the angle ACD outside the triangle is an exterior angle. The angles A and B are far from it, so they are called the interior opposite angles.',
+    steps: ['Move A to make a triangle. BC is already drawn on to D.', 'Read the angles A and B with the protractor.', 'Read the exterior angle ACD.', 'Tear off A and B and place them in the exterior angle.', 'Repeat for at least four triangles.'],
+    care: ['Draw the line BCD with a ruler in one go.', 'Choose the scale of the protractor that starts at zero.', 'Do not mix up ACD with the interior angle ACB.'],
+    begin: () => ({ x: 3, y: 7, torn: false }), moves: apex, ...tear,
+    figure: s => ({ A: [130 + s.x * 26, 345 - s.y * 30], B: [140, 345], C: [380, 345], D: [540, 345] }), arms: { A: ['B', 'A', 'C'], B: ['A', 'B', 'C'], ACD: ['A', 'C', 'D'] },
+    scene: (k, s, { A, B, C, D }) => {
+      k.poly([A, B, C], { close: true, fill: '#f3f6f8', w: 2.5 }); k.line(...C, ...D, { w: 2.5 }); slice(k, A, toward(A, C), bend(C, A, B), 30, TINT.a); slice(k, B, toward(B, A), bend(A, B, C), 30, TINT.ab);
+      if (s.torn) { const out = angle(A, C, D); slice(k, [670, 190], -out, angle(B, A, C), 62, TINT.a); slice(k, [670, 190], -out + angle(B, A, C), angle(A, B, C), 62, TINT.ab); k.line(670, 190, 780, 190, { w: 2.5 }); k.line(670, 190, ...page([670, 190], -out, 88), { w: 2.5 }); k.text('A and B in the angle ACD', 670, 212, { align: 'center', size: 15 }); }
+    },
+    say: ['A and B are coloured', 'inside the triangle.'], calc: [{ key: 'sum', label: 'A + B', unit: '°', calc: q => q.A + q.B, dp: 0 }], rows: 4,
+    results: [
+      { ask: 'Exterior angle ÷ (A + B), mean of your table', from: rows => mean(rows.map(q => q.ACD / q.sum)), true: () => 1, tol: 0.015 },
+      { ask: 'Use this rule: an exterior angle is 110° and one interior opposite angle is 45°. The other one is', unit: '°', from: rows => Math.round(110 * mean(rows.map(q => q.sum / q.ACD))) - 45, true: () => 65, tol: 0.03 },
+    ],
+    why: 'A + B + ACB = 180°, and ACB + ACD = 180° because BCD is a straight line. So ACD = A + B. It follows that an exterior angle is greater than either of the interior opposite angles.',
+    trials: [[3, 7], [0, 5], [8, 8], [5, 4], [10, 6]].map(([x, y]) => ({ set: { x, y }, do: ['Tear off the corners and join them'] })),
+    viva: [
+      ['How many exterior angles has a triangle?', 'Six, two equal ones at each corner.'],
+      ['What do the three exterior angles, one at each corner, add up to?', '360°.'],
+      ['Can an exterior angle be acute?', 'Yes, when the interior angle next to it is obtuse.'],
+    ],
+  }),
+  angleLab({
+    id: 'm9a-17',
+    aim: 'Show that the four angles of a quadrilateral add up to 360°.',
+    needs: ['Card quadrilaterals of different shapes', 'Protractor', 'Coloured pencils and scissors', 'Glue and paper'],
+    idea: 'A diagonal cuts a quadrilateral into two triangles. The angles of each triangle add up to 180°, so all the angles together make 2 × 180°. If the four corners are torn off, they fill a full turn round one point.',
+    steps: ['Move A and D to make a quadrilateral.', 'Read each of the four angles with the protractor.', 'Tear off the corners and join them at one point.', 'Write the angles in your table.', 'Repeat for at least four different shapes.'],
+    care: ['Put the centre of the protractor exactly on the corner.', 'Your sum may differ from 360° by 1° or 2°, because each reading is rounded.', 'Choose shapes that really look different.'],
+    begin: () => ({ x: 2, y: 6, d: 7, torn: false }), ...tear,
+    moves: [{ key: 'x', label: 'Move A sideways', min: 0, max: 5, step: 1 }, { key: 'y', label: 'Move A up', min: 4, max: 8, step: 1 }, { key: 'd', label: 'Move D sideways', min: 5, max: 9, step: 1 }],
+    figure: s => ({ A: [125 + s.x * 25, 340 - s.y * 29], B: [130, 340], C: [470, 340], D: [280 + s.d * 25, 110] }), arms: { A: ['B', 'A', 'D'], B: ['A', 'B', 'C'], C: ['B', 'C', 'D'], D: ['A', 'D', 'C'] },
+    scene: (k, s, { A, B, C, D }) => {
+      k.poly([A, B, C, D], { close: true, fill: '#f3f6f8', w: 2.5 }); const list = [[D, A, B, TINT.a], [A, B, C, TINT.ab], [B, C, D, TINT.b], [C, D, A, TINT.c]]; for (const [a, p, b, fill] of list) slice(k, p, toward(p, a), bend(a, p, b), 28, fill);
+      if (s.torn) { together(k, [690, 172], 0, list.map(([a, p, b]) => angle(a, p, b)), list.map(q => q[3])); k.text('The corners, joined', 690, 252, { align: 'center', size: 15 }); }
+    },
+    say: ['Each corner has', 'its own colour.'], calc: [{ key: 'sum', label: 'A + B + C + D', unit: '°', calc: q => q.A + q.B + q.C + q.D, dp: 0 }], rows: 4,
+    results: [
+      { ask: 'The mean of your sums is close to', unit: '°', from: rows => mean(rows.map(q => q.sum)), true: () => 360, tol: 0.006 },
+      { ask: 'Use this rule: three angles are 80°, 95° and 110°. The fourth one is', unit: '°', from: rows => Math.round(mean(rows.map(q => q.sum)) / 10) * 10 - 285, true: () => 75, tol: 0.005 },
+    ],
+    why: 'The four corners fill a full turn, which is 360°. The same idea works for any polygon with n sides: diagonals from one corner cut it into n − 2 triangles, so its angles add up to (n − 2) × 180°.',
+    trials: [[2, 6, 7], [0, 4, 9], [5, 8, 5], [1, 7, 6], [4, 5, 8]].map(([x, y, d]) => ({ set: { x, y, d }, do: ['Tear off the corners and join them'] })),
+    viva: [
+      ['What is the sum of the angles of a pentagon?', '(5 − 2) × 180° = 540°.'],
+      ['Can all four angles of a quadrilateral be acute?', 'No. Their sum would be less than 360°.'],
+      ['Can all four be right angles?', 'Yes. Then it is a rectangle.'],
+    ],
+  }),
 ];
